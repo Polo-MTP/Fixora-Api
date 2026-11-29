@@ -2031,7 +2031,10 @@ paths:
       tags:
         - Sucursales
       summary: Dar de alta un empleado
-      description: El proveedor dueño de la sucursal crea una cuenta activa con rol gerente o empleado y la asigna a esa sucursal.
+      description: |
+        El proveedor dueño de la sucursal crea una cuenta activa con rol gerente o empleado y la
+        asigna a esa sucursal. [API-59] El gerente de la sucursal también puede dar de alta, pero solo
+        técnicos (rol empleado): otro gerente responde 403 `MANAGER_ONLY_EMPLOYEES`.
       operationId: createBranchEmployee
       security:
         - bearerAuth: []
@@ -2071,6 +2074,173 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: El correo ya está registrado (`EMAIL_ALREADY_REGISTERED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/branches/mine:
+    get:
+      tags:
+        - Sucursales
+      summary: '[API-59] Sucursales que administra la cuenta'
+      description: |
+        Todas las del proveedor dueño, o la del gerente. Un técnico recibe la lista vacía. La app la
+        usa para elegir de qué sucursal ver los empleados y a cuál pasarlos.
+      operationId: listMyBranches
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Sucursales de la cuenta.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+              example:
+                success: true
+                message: Operación realizada correctamente.
+                data:
+                  - id: '2'
+                    name: Plomería Prueba - Matriz
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/branches/{id}/employees/{employeeId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags:
+        - Sucursales
+      summary: '[API-59] Dar de baja a un empleado'
+      description: |
+        La cuenta queda inactiva: no puede iniciar sesión y su token deja de servir en la siguiente
+        petición. Se cierran sus sesiones, se desactivan sus avisos y sale de los técnicos en línea.
+        El registro se conserva para el historial. Si atiende en otra sucursal del mismo negocio, la
+        cuenta sigue activa y solo deja esta.
+
+        El dueño puede dar de baja a cualquiera; el gerente, solo técnicos de su sucursal. Nadie se
+        da de baja a sí mismo ni a la cuenta del dueño, ni a quien tenga servicios abiertos
+        (pendientes, aceptados, agendados, en camino o en el domicilio).
+      operationId: deactivateBranchEmployee
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Empleado dado de baja.
+          content:
+            application/json:
+              example:
+                success: true
+                message: Empleado dado de baja.
+                data:
+                  id: '15'
+                  branch_id: '2'
+                  active: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: '`INSUFFICIENT_PERMISSIONS` o `MANAGER_ONLY_EMPLOYEES` (el gerente con otro gerente).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: La sucursal o el empleado no existen, o no son de la cuenta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: |
+            `CANNOT_REMOVE_SELF`, `CANNOT_REMOVE_OWNER` o `EMPLOYEE_HAS_OPEN_SERVICES` (en `details`
+            vienen las solicitudes abiertas).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: EMPLOYEE_HAS_OPEN_SERVICES
+                message: El empleado tiene servicios abiertos. Espera a que terminen o reasígnalos antes de continuar.
+                details:
+                  - field: service_request:170
+                    message: Solicitud 170 en estado en_camino.
+    patch:
+      tags:
+        - Sucursales
+      summary: '[API-59] Cambiar a un empleado de sucursal'
+      description: |
+        Solo el dueño, a otra de sus sucursales y sin servicios abiertos. El técnico queda fuera de
+        línea y tiene que volver a ponerse en línea desde la nueva sucursal.
+      operationId: moveBranchEmployee
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - branch_id
+              properties:
+                branch_id:
+                  type: string
+                  description: Sucursal a la que pasa.
+            example:
+              branch_id: '3'
+      responses:
+        '200':
+          description: Empleado cambiado de sucursal.
+          content:
+            application/json:
+              example:
+                success: true
+                message: Empleado cambiado de sucursal.
+                data:
+                  id: '15'
+                  branch_id: '3'
+                  role: empleado
+                  active: true
+        '400':
+          description: Falta `branch_id` (`VALIDATION_ERROR`) o es la misma sucursal (`SAME_BRANCH`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Solo el dueño puede cambiar a alguien de sucursal (`INSUFFICIENT_PERMISSIONS`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: La sucursal, el empleado o la sucursal destino no existen o no son del dueño.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: '`EMPLOYEE_HAS_OPEN_SERVICES`, con las solicitudes abiertas en `details`.'
           content:
             application/json:
               schema:
