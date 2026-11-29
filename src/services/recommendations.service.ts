@@ -1,10 +1,8 @@
 import { and, eq, inArray } from 'drizzle-orm';
 
 import { db } from '../config/database.ts';
-import { redis } from '../config/redis.ts';
-import { branches_categories, categories, employees } from '../database/schema/tables.ts';
+import { branches_categories, categories } from '../database/schema/tables.ts';
 import type { MatchingCandidate } from '../types/matching.types.ts';
-import { redisKeys } from '../utils/redis-keys.ts';
 import { rankCandidates } from './matching.service.ts';
 import {
   parseRecommendationsQuery,
@@ -19,37 +17,9 @@ const NEARBY_BRANCHES = 50;
 /**
  * API-47: servicios recomendados para la pantalla principal del cliente. Califica cada pareja
  * sucursal-servicio con el algoritmo de emparejamiento (API-24): cercanía, técnico independiente,
- * disponibilidad, calificación y precio de ese servicio. A diferencia de la búsqueda, la
- * disponibilidad usa si hay técnicos en línea ahora (Redis), no solo el horario.
+ * disponibilidad, calificación y precio de ese servicio. La disponibilidad usa si hay técnicos en
+ * línea ahora (`online_now` de la búsqueda, API-61), no solo el horario.
  */
-
-/** Sucursales con al menos un técnico en línea. Si Redis falla, ninguna cuenta como en línea. */
-async function branchesOnline(branchIds: bigint[]): Promise<Set<string>> {
-  const online = new Set<string>();
-  if (!branchIds.length || !redis.isOpen) return online;
-  const staff = await db
-    .select({ id: employees.UniqueID, branchId: employees.branch_id })
-    .from(employees)
-    .where(
-      and(
-        inArray(employees.branch_id, branchIds),
-        eq(employees.active, true),
-        eq(employees.can_attend, true),
-      ),
-    );
-  await Promise.all(
-    staff.map(async (employee) => {
-      try {
-        if (await redis.get(redisKeys.technicianOnline(employee.id))) {
-          online.add(employee.branchId.toString());
-        }
-      } catch {
-        // Sin Redis no se sabe quién está en línea; se recomienda igual por horario.
-      }
-    }),
-  );
-  return online;
-}
 
 /** GET /api/search/recommendations */
 export async function getRecommendations(query: RecommendationsQuery) {
@@ -82,7 +52,6 @@ export async function getRecommendations(query: RecommendationsQuery) {
         eq(categories.active, true),
       ),
     );
-  const online = await branchesOnline(branchIds);
   const branchById = new Map(nearby.data.map((branch) => [branch.id, branch]));
 
   const candidates: MatchingCandidate[] = services.map((service) => {
@@ -96,7 +65,7 @@ export async function getRecommendations(query: RecommendationsQuery) {
       longitude: branch.longitude,
       distance_km: branch.distance_km,
       open_now: branch.open_now,
-      is_online_in_redis: online.has(branch.id),
+      is_online_in_redis: branch.online_now,
       rating_avg: branch.rating_avg,
       reviews_count: branch.reviews_count,
       base_price: service.basePrice,
@@ -140,7 +109,7 @@ export async function getRecommendations(query: RecommendationsQuery) {
         base_price: Number(pair.service.basePrice).toFixed(2),
         duration_minutes: pair.service.duration,
         open_now: branch.open_now,
-        online_now: online.has(branch.id),
+        online_now: branch.online_now,
         match_score: pair.matchScore,
       };
     }),

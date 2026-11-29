@@ -2792,6 +2792,7 @@ paths:
             default: recomendado
         - in: query
           name: available_now
+          description: Solo sucursales en su horario y con al menos un técnico en línea (API-61). Si Redis no responde, solo se revisa el horario.
           schema:
             type: boolean
             default: false
@@ -8552,6 +8553,10 @@ components:
             - type: 'null'
         open_now:
           type: boolean
+          description: La sucursal está en su horario y acepta solicitudes.
+        online_now:
+          type: boolean
+          description: Hay al menos un técnico de la sucursal en línea ahora (API-61).
 
     # ------------------------------------------------------------------------
     # Notificaciones

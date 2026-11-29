@@ -10,6 +10,7 @@ import {
 } from '../search.service.ts';
 import { searchController } from '../../controllers/search.controller.ts';
 import { BadRequestError } from '../../errors/app-error.ts';
+import { isAvailableNow } from '../branch-online.rules.ts';
 import type { BranchSearchResultItem } from '../../types/search.types.ts';
 
 describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () => {
@@ -43,6 +44,7 @@ describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () 
         reviews_count: 20,
         base_price: '300.00',
         open_now: true,
+        online_now: false,
       },
       {
         id: '2',
@@ -57,6 +59,7 @@ describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () 
         reviews_count: 10,
         base_price: '200.00',
         open_now: true,
+        online_now: false,
       },
       {
         id: '3',
@@ -71,6 +74,7 @@ describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () 
         reviews_count: 5,
         base_price: '250.00',
         open_now: false, // Cerrada
+        online_now: false,
       },
       {
         id: '4',
@@ -85,6 +89,7 @@ describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () 
         reviews_count: 50,
         base_price: null, // Sin precio de categoría
         open_now: true,
+        online_now: false,
       },
     ];
 
@@ -266,6 +271,7 @@ describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () 
             reviews_count: 15,
             base_price: '280.00',
             open_now: true,
+            online_now: false,
           },
         ],
         pagination: {
@@ -395,5 +401,18 @@ describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () 
 
   after(async () => {
     await closeDatabase();
+  });
+});
+
+describe('disponible ahora con técnico en línea (API-61)', () => {
+  it('pide horario abierto y al menos un técnico en línea', () => {
+    assert.equal(isAvailableNow(true, true), true);
+    assert.equal(isAvailableNow(true, false), false);
+    assert.equal(isAvailableNow(false, true), false);
+  });
+
+  it('sin datos de Redis usa solo el horario', () => {
+    assert.equal(isAvailableNow(true, null), true);
+    assert.equal(isAvailableNow(false, null), false);
   });
 });

@@ -31,6 +31,8 @@ export interface BranchSearchResultItem {
   reviews_count: number;
   base_price: string | null;
   open_now: boolean;
+  /** Hay al menos un técnico en línea ahora (API-61). */
+  online_now: boolean;
 }
 
 export interface PaginationResponse {

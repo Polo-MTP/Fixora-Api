@@ -14,6 +14,8 @@ import {
 } from '../database/schema/tables.ts';
 import { BadRequestError } from '../errors/app-error.ts';
 import { checkBranchSchedule } from './technician-availability.service.ts';
+import { isAvailableNow } from './branch-online.rules.ts';
+import { onlineBranchIds } from './branch-online.service.ts';
 import { storageService } from './storage.service.ts';
 import { matchingService } from './matching.service.ts';
 import { calculateHaversineDistanceKm } from '../utils/geo.utils.ts';
@@ -218,15 +220,18 @@ export class SearchService {
       .from(branch_schedules)
       .where(inArray(branch_schedules.branch_id, branchIds));
 
-    // 5. Consultar empleados de las sucursales para las fotos
+    // 5. Consultar empleados de las sucursales para las fotos y para saber quién está en línea
     const branchEmployees = await db
       .select({
         id: employees.UniqueID,
         branchId: employees.branch_id,
         userId: employees.user_id,
+        canAttend: employees.can_attend,
       })
       .from(employees)
       .where(and(inArray(employees.branch_id, branchIds), eq(employees.active, true)));
+    // API-61: sucursales con algún técnico en línea; null si Redis no responde.
+    const online = await onlineBranchIds(branchEmployees.filter((e) => e.canAttend));
 
     const employeeIds = branchEmployees.map((e) => e.id);
     const profiles =
@@ -277,7 +282,8 @@ export class SearchService {
       );
 
       const isOpenNow = scheduleResult.isOpen;
-      if (availableNow && !isOpenNow) continue;
+      const onlineNow = online?.has(b.id.toString()) ?? false;
+      if (availableNow && !isAvailableNow(isOpenNow, online ? onlineNow : null)) continue;
 
       // Calificación y reseñas: las mantiene al día RatingObserver al guardarse cada reseña (API-39).
       const branchEmps = branchEmployees.filter((e) => e.branchId === b.id);
@@ -316,6 +322,7 @@ export class SearchService {
         reviews_count: reviewsCount,
         base_price: basePrice,
         open_now: isOpenNow,
+        online_now: onlineNow,
       });
     }
 
