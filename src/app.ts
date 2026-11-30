@@ -23,16 +23,28 @@ import portfolioRoutes from './routes/portfolio.routes.ts';
 import supplierDocumentRoutes from './routes/supplier-document.routes.ts';
 import employeeRoutes from './routes/employee.routes.ts';
 import technicianRoutes from './routes/technician.routes.ts';
+import agendaRoutes from './routes/agenda.routes.ts';
+import providerStatsRoutes from './routes/provider-stats.routes.ts';
+import providerIncomeRoutes from './routes/provider-income.routes.ts';
 import searchRoutes from './routes/search.routes.ts';
 import branchEmployeeRoutes from './routes/branch-employee.routes.ts';
 import serviceRequestRoutes from './routes/service-request-status.routes.ts';
 import reportChatRoutes from './routes/report-chat.routes.ts';
+import reportRoutes from './routes/report.routes.ts';
 
 import { swaggerUi, openApiDocument } from './config/swagger.ts';
 import { setupDomainEventObservers } from './events/index.ts';
 import { attachWebSocketServer } from './realtime/websocket.server.ts';
 import { serviceRequestExpirationService } from './services/service-request-expiration.service.ts';
+import { apiRateLimit } from './middlewares/rate-limit.middleware.ts';
+import {
+  parseCorsOrigins,
+  parseTrustProxy,
+  securityHeaders,
+} from './middlewares/security.middleware.ts';
 import { debtReminderService } from './services/debt-reminder.service.ts';
+import { fieldCipher } from './utils/field-encryption.ts';
+import { encryptLegacyFiscalIds } from './services/fiscal-id.service.ts';
 
 // Inicializar observadores del patrón Observer (Módulos 1 y 5)
 setupDomainEventObservers();
@@ -41,10 +53,22 @@ const app = express();
 
 app.disable('x-powered-by');
 
+// API-43: detrás del proxy del servidor, la IP real del cliente para el límite de peticiones.
+const isProduction = ENV.NODE_ENV === 'production';
+const trustProxy = parseTrustProxy(ENV.TRUST_PROXY);
+app.set('trust proxy', trustProxy);
+if (isProduction && trustProxy === false) {
+  console.warn(
+    '[Seguridad] Falta TRUST_PROXY: detrás de un proxy todos los clientes compartirán el límite de peticiones.',
+  );
+}
+
 // Middlewares globales
-app.use(cors({ origin: ENV.CORS_ORIGIN }));
+app.use(securityHeaders(isProduction));
+app.use(cors({ origin: parseCorsOrigins(ENV.CORS_ORIGIN, isProduction) }));
 app.use(express.json({ limit: '20kb' }));
 app.use(requestLogger);
+app.use('/api', apiRateLimit);
 
 // Ruta base
 app.get('/', (_req: Request, res: Response) => {
@@ -64,8 +88,10 @@ app.get('/health', (_req, res) => {
   });
 });
 
-// Documentación Swagger
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument));
+// Documentación Swagger; en producción solo con API_DOCS=true (API-43).
+if (!isProduction || ENV.API_DOCS) {
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument));
+}
 
 // Rutas generales
 app.use('/api', apiRouter);
@@ -89,6 +115,15 @@ app.use('/api/supplier-documents', supplierDocumentRoutes);
 app.use('/api/employees', employeeRoutes);
 app.use('/api/technicians', technicianRoutes);
 
+// Agenda del proveedor: citas y bloqueos de horario (API-45)
+app.use('/api/agenda', agendaRoutes);
+
+// Estadísticas del proveedor por periodo y sucursal (API-44)
+app.use('/api/stats', providerStatsRoutes);
+
+// Ingresos del proveedor por servicio (API-46)
+app.use('/api/income', providerIncomeRoutes);
+
 // Búsqueda de proveedores por radio, categoría y filtros (API-23)
 app.use('/api/search', searchRoutes);
 
@@ -100,6 +135,9 @@ app.use('/api/service-requests', serviceRequestRoutes);
 
 // Lectura del chat por parte de Soporte, desde un reporte (API-35)
 app.use('/api/reports', reportChatRoutes);
+
+// Reportes, garantías y reclamaciones con evidencia y bitácora (API-40)
+app.use('/api/reports', reportRoutes);
 
 // Empleados, agenda disponible y sucursales (API-19 y API-27)
 app.use('/api/branches', branchEmployeeRoutes);
@@ -119,11 +157,24 @@ attachWebSocketServer(httpServer);
 
 async function startServer() {
   try {
+    // API-57: sin la llave de cifrado en producción, la API no arranca.
+    fieldCipher();
     connectRedis();
     void serviceRequestExpirationService.start().catch((error) => {
       console.error('No se pudo iniciar el worker de expiración:', error);
     });
     debtReminderService.start();
+    void encryptLegacyFiscalIds()
+      .then((done) => {
+        if (done.suppliers || done.business) {
+          console.log(
+            `[Cifrado] RFC cifrados: ${done.suppliers}; identificaciones fiscales: ${done.business}.`,
+          );
+        }
+      })
+      .catch((error) =>
+        console.error('[Cifrado] No se pudieron cifrar los datos fiscales:', error),
+      );
 
     httpServer.listen(port, () => {
       console.log(`Fixora API corriendo en http://localhost:${port} [${ENV.NODE_ENV}]`);

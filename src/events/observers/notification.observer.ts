@@ -16,6 +16,9 @@ import {
   type SupplierApplicationResolvedPayload,
   type SupplierApplicationCreatedPayload,
   type ChatMessageSentPayload,
+  type ReportCommentAddedPayload,
+  type SanctionAppliedPayload,
+  type SanctionLiftedPayload,
 } from '../events/domain-events.ts';
 import { db } from '../../config/database.ts';
 import {
@@ -29,6 +32,7 @@ import {
 } from '../../database/schema/tables.ts';
 import { fcmService } from '../../services/fcm.service.ts';
 import { hasActiveConnection } from '../../realtime/websocket.server.ts';
+import { formatSanctionDate, notifiesUser } from '../../utils/sanction-validation.ts';
 
 export interface NotificationRecord {
   userId: string;
@@ -252,6 +256,18 @@ export class NotificationObserver implements Observer<DomainEvent> {
         await this.handleChatMessage(event.payload as ChatMessageSentPayload);
         break;
 
+      case DOMAIN_EVENTS.REPORT_COMMENT_ADDED:
+        await this.handleReportComment(event.payload as ReportCommentAddedPayload);
+        break;
+
+      case DOMAIN_EVENTS.SANCTION_APPLIED:
+        await this.handleSanctionApplied(event.payload as SanctionAppliedPayload);
+        break;
+
+      case DOMAIN_EVENTS.SANCTION_LIFTED:
+        await this.handleSanctionLifted(event.payload as SanctionLiftedPayload);
+        break;
+
       default:
         break;
     }
@@ -453,25 +469,75 @@ export class NotificationObserver implements Observer<DomainEvent> {
   }
 
   private async handleReport(payload: ReportStatusChangedPayload): Promise<void> {
-    const { reportId, reporterId, toStatus, resolutionType } = payload;
+    const { reportId, reporterId, fromStatus, toStatus, resolutionType } = payload;
+    const label = payload.folio ?? `#${reportId}`;
 
-    let message = `Tu reporte #${reportId} ha cambiado de estado a "${toStatus}".`;
+    let message = `Tu reporte ${label} ha cambiado de estado a "${toStatus}".`;
 
-    if (toStatus === 'resuelto') {
-      message = `Tu reporte #${reportId} ha sido resuelto${resolutionType ? ' (' + resolutionType + ')' : ''}.`;
+    if (fromStatus === null && toStatus === 'pendiente') {
+      // Alta del reporte (API-40): acuse de recibo con el folio.
+      message = `Recibimos tu reporte ${label}. Te avisaremos cuando cambie de estado.`;
+    } else if (toStatus === 'resuelto') {
+      message = `Tu reporte ${label} ha sido resuelto${resolutionType ? ' (' + resolutionType + ')' : ''}.`;
     }
 
-    const record: NotificationRecord = {
+    // Se guarda y además se envía push, para que quien reportó se entere sin abrir la app.
+    await this.dispatch({
       userId: reporterId,
       type: 'reporte',
-      title: `Actualización de Reporte #${reportId}`,
+      title: `Actualización de Reporte ${label}`,
       message,
       entityType: 'report',
       entityId: reportId,
-    };
+    });
+  }
 
-    this.dispatchedRecords.push(record);
-    await this.persister(record);
+  /** Aviso a la persona sancionada (API-42). Las marcas de usuario problemático son internas. */
+  private async handleSanctionApplied(payload: SanctionAppliedPayload): Promise<void> {
+    if (!notifiesUser(payload.type)) return;
+
+    const isRestriction = payload.type === 'restriccion_temporal';
+    const until = payload.endsAt ? ` hasta el ${formatSanctionDate(new Date(payload.endsAt))}` : '';
+    await this.dispatch({
+      userId: payload.userId,
+      type: 'sancion',
+      title: isRestriction ? 'Restricción temporal en tu cuenta' : 'Aviso sobre tu cuenta',
+      message: isRestriction
+        ? `No podrás crear solicitudes nuevas${until}. Motivo: ${payload.reason}`
+        : `Tu cuenta recibió una marca de baja reputación. Motivo: ${payload.reason}`,
+      entityType: 'sanction',
+      entityId: payload.sanctionId,
+    });
+  }
+
+  private async handleSanctionLifted(payload: SanctionLiftedPayload): Promise<void> {
+    if (!notifiesUser(payload.type)) return;
+
+    await this.dispatch({
+      userId: payload.userId,
+      type: 'sancion',
+      title: 'Se retiró una sanción de tu cuenta',
+      message:
+        payload.type === 'restriccion_temporal'
+          ? 'Ya puedes crear solicitudes nuevas.'
+          : 'Se retiró la marca de baja reputación de tu cuenta.',
+      entityType: 'sanction',
+      entityId: payload.sanctionId,
+    });
+  }
+
+  /** Aviso a quien reportó cuando Soporte le comenta; las notas internas no avisan a nadie. */
+  private async handleReportComment(payload: ReportCommentAddedPayload): Promise<void> {
+    if (!payload.authorIsStaff || payload.internal) return;
+
+    await this.dispatch({
+      userId: payload.reporterId,
+      type: 'reporte',
+      title: `Nuevo comentario en tu reporte ${payload.folio}`,
+      message: payload.preview,
+      entityType: 'report',
+      entityId: payload.reportId,
+    });
   }
 
   private async handleSupplierVerification(payload: SupplierVerificationPayload): Promise<void> {

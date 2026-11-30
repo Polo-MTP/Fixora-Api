@@ -31,11 +31,13 @@ import {
 import { eventBus } from '../events/event-bus.ts';
 import { ServiceRequestStatusChangedEvent } from '../events/events/domain-events.ts';
 import { listClientReviews } from './review.service.ts';
+import { getClientAlert } from './sanction.service.ts';
 import { storageService } from './storage.service.ts';
 import { trackingService } from './tracking.service.ts';
 import { displayName, partiesToShow, type VehicleView } from './active-service.rules.ts';
 import { isBranchVerified } from './supplier-verification.rules.ts';
 import { isValidServiceRequestTransition } from '../utils/service-request-transitions.ts';
+import { dbStatusesFor, parseStatusFilter } from '../utils/service-request-status-filter.ts';
 import {
   closePriceForCompletion,
   loadPriceAdjustments,
@@ -325,7 +327,7 @@ function signedFileUrl(fileKey: string | null | undefined): string | null {
   }
 }
 
-export async function serializeServiceRequestForResponse(requestId: bigint) {
+export async function serializeServiceRequestForResponse(requestId: bigint, viewer?: RequestActor) {
   const [request] = await db
     .select()
     .from(service_requests)
@@ -373,6 +375,11 @@ export async function serializeServiceRequestForResponse(requestId: bigint) {
     .where(eq(users.UniqueID, request.client_id))
     .limit(1);
   const clientReviews = await listClientReviews(request.client_id, CLIENT_REVIEWS_PREVIEW);
+  // API-42: el proveedor y Soporte ven si el cliente tiene marca o reportes; el propio cliente no.
+  const clientAlert =
+    viewer && viewer.role.trim().toLowerCase() !== 'cliente'
+      ? await getClientAlert(request.client_id)
+      : null;
   const [price] = request.branch_id
     ? await db
         .select({ amount: branches_categories.base_price })
@@ -486,6 +493,7 @@ export async function serializeServiceRequestForResponse(requestId: bigint) {
       rating_avg: normalizeNumber(clientReputation?.average) ?? 0,
       reviews_count: clientReputation?.total ?? 0,
       reviews: clientReviews,
+      alert: clientAlert,
     },
     address: address
       ? {
@@ -542,18 +550,15 @@ export async function listServiceRequests(
   actor: RequestActor,
   query: { status?: unknown; page?: unknown; limit?: unknown },
 ) {
-  const status = parseStatus(query.status);
+  const statusFilter = parseStatusFilter(query.status, PUBLIC_STATUSES);
+  if (!statusFilter.ok) throw new BadRequestError(statusFilter.message, 'VALIDATION_ERROR');
   const { page, limit } = parsePagination(query.page, query.limit);
   const scope = await getAccessScope(actor);
   const filters: SQL[] = [scope.condition];
-  if (status) {
-    if (status === 'en_camino') {
-      filters.push(
-        or(eq(service_requests.status, 'en_camino'), eq(service_requests.status, 'en_curso'))!,
-      );
-    } else {
-      filters.push(eq(service_requests.status, status as DbStatus));
-    }
+  if (statusFilter.statuses) {
+    filters.push(
+      inArray(service_requests.status, dbStatusesFor(statusFilter.statuses) as DbStatus[]),
+    );
   }
   const where = and(...filters);
   const [countRow] = await db
@@ -569,7 +574,7 @@ export async function listServiceRequests(
     .offset((page - 1) * limit);
 
   return {
-    data: await Promise.all(rows.map((row) => serializeServiceRequestForResponse(row.id))),
+    data: await Promise.all(rows.map((row) => serializeServiceRequestForResponse(row.id, actor))),
     pagination: {
       page,
       limit,
@@ -595,7 +600,7 @@ async function ensureRequestVisible(
 
 export async function getServiceRequest(requestId: bigint, actor: RequestActor) {
   await ensureRequestVisible(requestId, actor);
-  return serializeServiceRequestForResponse(requestId);
+  return serializeServiceRequestForResponse(requestId, actor);
 }
 
 export async function getServiceRequestEvents(requestId: bigint, actor: RequestActor) {

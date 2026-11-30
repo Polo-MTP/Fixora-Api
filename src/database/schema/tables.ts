@@ -39,6 +39,7 @@ import {
   reviewDirectionEnum,
   reviewStatusEnum,
   reportCategoryEnum,
+  reportTypeEnum,
   reportPriorityEnum,
   reportStatusEnum,
   reportResolutionTypeEnum,
@@ -178,7 +179,9 @@ export const email_verification_codes = pgTable('email_verification_codes', {
 export const business = pgTable('business', {
   UniqueID: bigserial('UniqueID', { mode: 'bigint' }).primaryKey(),
   name: varchar('name', { length: 255 }).notNull(),
-  tax_identification: varchar('tax_identification', { length: 50 }).unique(),
+  // API-57: cifrada (ver fiscal-id.service.ts); el índice ciego es el que no se repite.
+  tax_identification: text('tax_identification'),
+  tax_identification_hash: varchar('tax_identification_hash', { length: 64 }).unique(),
   email: varchar('email', { length: 255 }),
   phone: varchar('phone', { length: 30 }),
 });
@@ -270,6 +273,8 @@ export const employees = pgTable('employees', {
     .references(() => branches.UniqueID),
   can_attend: boolean('can_attend').notNull().default(true),
   active: boolean('active').notNull().default(true),
+  // Gerente del local: una cuenta con rol gerente, o el propio proveedor con manager_is_owner.
+  is_manager: boolean('is_manager').notNull().default(false),
 });
 
 // ============================================================================
@@ -282,7 +287,9 @@ export const suppliers = pgTable('suppliers', {
     .notNull()
     .references(() => users.UniqueID),
   supplier_type: supplierTypeEnum('supplier_type').notNull(),
-  rfc: varchar('rfc', { length: 50 }).unique(),
+  // API-57: cifrado (ver fiscal-id.service.ts); el índice ciego es el que no se repite.
+  rfc: text('rfc'),
+  rfc_hash: varchar('rfc_hash', { length: 64 }).unique(),
   active: boolean('active').notNull().default(true),
 });
 
@@ -683,36 +690,67 @@ export const review_attachments = pgTable(
   }),
 );
 
-export const reports = pgTable('reports', {
-  UniqueID: bigserial('UniqueID', { mode: 'bigint' }).primaryKey(),
-  reporter_id: bigint('reporter_id', { mode: 'bigint' })
-    .notNull()
-    .references(() => users.UniqueID),
-  request_id: bigint('request_id', { mode: 'bigint' }).references(() => service_requests.UniqueID),
-  category: reportCategoryEnum('category').notNull(),
-  priority: reportPriorityEnum('priority').notNull().default('media'),
-  status: reportStatusEnum('status').notNull().default('pendiente'),
-  description: text('description').notNull(),
-  assigned_to: bigint('assigned_to', { mode: 'bigint' }).references(() => users.UniqueID),
-  resolution_type: reportResolutionTypeEnum('resolution_type'),
-  resolution_note: text('resolution_note'),
-  created_at: timestamp('created_at').notNull().defaultNow(),
-});
+export const reports = pgTable(
+  'reports',
+  {
+    UniqueID: bigserial('UniqueID', { mode: 'bigint' }).primaryKey(),
+    reporter_id: bigint('reporter_id', { mode: 'bigint' })
+      .notNull()
+      .references(() => users.UniqueID),
+    request_id: bigint('request_id', { mode: 'bigint' }).references(
+      () => service_requests.UniqueID,
+    ),
+    // Reporte, garantía o reclamación: el mismo mecanismo con otro tipo (API-40).
+    type: reportTypeEnum('type').notNull().default('reporte'),
+    // Folio legible: REP-2026-000123, GAR-... o REC-...
+    folio: varchar('folio', { length: 20 }).notNull(),
+    // Usuario señalado: la contraparte del que reporta en la solicitud.
+    reported_id: bigint('reported_id', { mode: 'bigint' }).references(() => users.UniqueID),
+    client_uuid: varchar('client_uuid', { length: 100 }),
+    category: reportCategoryEnum('category').notNull(),
+    priority: reportPriorityEnum('priority').notNull().default('media'),
+    status: reportStatusEnum('status').notNull().default('pendiente'),
+    description: text('description').notNull(),
+    assigned_to: bigint('assigned_to', { mode: 'bigint' }).references(() => users.UniqueID),
+    resolution_type: reportResolutionTypeEnum('resolution_type'),
+    resolution_note: text('resolution_note'),
+    created_at: timestamp('created_at').notNull().defaultNow(),
+    updated_at: timestamp('updated_at').notNull().defaultNow(),
+    resolved_at: timestamp('resolved_at'),
+  },
+  (table) => ({
+    folioUnique: uniqueIndex('reports_folio_unique').on(table.folio),
+    reporterClientUuidUnique: uniqueIndex('reports_reporter_client_uuid_unique')
+      .on(table.reporter_id, table.client_uuid)
+      .where(sql`${table.client_uuid} IS NOT NULL`),
+    statusCreatedIdx: index('reports_status_created_idx').on(table.status, table.created_at),
+    reporterIdx: index('reports_reporter_idx').on(table.reporter_id, table.created_at),
+    requestIdx: index('reports_request_idx').on(table.request_id),
+  }),
+);
 
-export const reports_events = pgTable('reports_events', {
-  UniqueID: bigserial('UniqueID', { mode: 'bigint' }).primaryKey(),
-  report_id: bigint('report_id', { mode: 'bigint' })
-    .notNull()
-    .references(() => reports.UniqueID),
-  author_id: bigint('author_id', { mode: 'bigint' })
-    .notNull()
-    .references(() => users.UniqueID),
-  type: reportEventTypeEnum('type').notNull(),
-  body: text('body').notNull(),
-  from_status: reportStatusEnum('from_status'),
-  to_status: reportStatusEnum('to_status'),
-  created_at: timestamp('created_at').notNull().defaultNow(),
-});
+export const reports_events = pgTable(
+  'reports_events',
+  {
+    UniqueID: bigserial('UniqueID', { mode: 'bigint' }).primaryKey(),
+    report_id: bigint('report_id', { mode: 'bigint' })
+      .notNull()
+      .references(() => reports.UniqueID),
+    author_id: bigint('author_id', { mode: 'bigint' })
+      .notNull()
+      .references(() => users.UniqueID),
+    type: reportEventTypeEnum('type').notNull(),
+    body: text('body').notNull(),
+    from_status: reportStatusEnum('from_status'),
+    to_status: reportStatusEnum('to_status'),
+    // Nota interna de Soporte: no se muestra a quien reportó.
+    is_internal: boolean('is_internal').notNull().default(false),
+    created_at: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    reportIdx: index('reports_events_report_idx').on(table.report_id, table.UniqueID),
+  }),
+);
 
 export const report_attachments = pgTable('report_attachments', {
   UniqueID: bigserial('UniqueID', { mode: 'bigint' }).primaryKey(),
@@ -732,19 +770,33 @@ export const report_attachments = pgTable('report_attachments', {
 // MÓDULO: Cuentas, roles y accesos (Parte 2: Depende de reports)
 // ============================================================================
 
-export const account_sanctions = pgTable('account_sanctions', {
-  UniqueID: bigserial('UniqueID', { mode: 'bigint' }).primaryKey(),
-  user_id: bigint('user_id', { mode: 'bigint' })
-    .notNull()
-    .references(() => users.UniqueID),
-  report_id: bigint('report_id', { mode: 'bigint' }).references(() => reports.UniqueID),
-  type: sanctionTypeEnum('type').notNull(),
-  reason: text('reason').notNull(),
-  starts_at: timestamp('starts_at').notNull(),
-  ends_at: timestamp('ends_at'),
-  active: boolean('active').notNull().default(true),
-  created_by: bigint('created_by', { mode: 'bigint' })
-    .notNull()
-    .references(() => users.UniqueID),
-  created_at: timestamp('created_at').notNull().defaultNow(),
-});
+export const account_sanctions = pgTable(
+  'account_sanctions',
+  {
+    UniqueID: bigserial('UniqueID', { mode: 'bigint' }).primaryKey(),
+    user_id: bigint('user_id', { mode: 'bigint' })
+      .notNull()
+      .references(() => users.UniqueID),
+    report_id: bigint('report_id', { mode: 'bigint' }).references(() => reports.UniqueID),
+    type: sanctionTypeEnum('type').notNull(),
+    reason: text('reason').notNull(),
+    starts_at: timestamp('starts_at').notNull(),
+    ends_at: timestamp('ends_at'),
+    active: boolean('active').notNull().default(true),
+    created_by: bigint('created_by', { mode: 'bigint' })
+      .notNull()
+      .references(() => users.UniqueID),
+    created_at: timestamp('created_at').notNull().defaultNow(),
+    // 'manual' (la aplicó Soporte) o 'automatica' (la regla de reportes confirmados) (API-42).
+    source: varchar('source', { length: 20 }).notNull().default('manual'),
+    lifted_at: timestamp('lifted_at'),
+    lifted_by: bigint('lifted_by', { mode: 'bigint' }).references(() => users.UniqueID),
+    lift_reason: text('lift_reason'),
+  },
+  (table) => ({
+    userActiveIdx: index('account_sanctions_user_active_idx')
+      .on(table.user_id, table.type)
+      .where(sql`${table.active} = true`),
+    userIdx: index('account_sanctions_user_idx').on(table.user_id, table.created_at),
+  }),
+);

@@ -3,7 +3,10 @@ import type { NextFunction, Request, Response } from 'express';
 import {
   BranchEmployeeError,
   createBranchEmployee,
+  deactivateBranchEmployee,
   listBranchEmployees,
+  listMyBranches,
+  moveBranchEmployee,
 } from '../services/branch-employee.service.ts';
 
 function parseBranchId(value: string): bigint | null {
@@ -90,6 +93,66 @@ export async function createEmployee(
       message: 'Operación realizada correctamente.',
       data,
     });
+  } catch (error) {
+    handleError(error, res, next);
+  }
+}
+
+/** Sucursal y empleado de la ruta; null si alguno no es un id válido (API-59). */
+function routeIds(req: Request): { branchId: bigint; employeeId: bigint } | null {
+  const branchId = typeof req.params.id === 'string' ? parseBranchId(req.params.id) : null;
+  const employeeId =
+    typeof req.params.employeeId === 'string' ? parseBranchId(req.params.employeeId) : null;
+  return branchId === null || employeeId === null ? null : { branchId, employeeId };
+}
+
+export async function deactivateEmployee(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const ids = routeIds(req);
+    if (!ids) {
+      res.status(400).json({ error: 'INVALID_ID', message: 'El identificador no es válido.' });
+      return;
+    }
+    const data = await deactivateBranchEmployee(
+      ids.branchId,
+      ids.employeeId,
+      BigInt(req.user!.id),
+      req.user!.role,
+    );
+    res.status(200).json({ success: true, message: 'Empleado dado de baja.', data });
+  } catch (error) {
+    handleError(error, res, next);
+  }
+}
+
+export async function moveEmployee(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const ids = routeIds(req);
+    if (!ids) {
+      res.status(400).json({ error: 'INVALID_ID', message: 'El identificador no es válido.' });
+      return;
+    }
+    const data = await moveBranchEmployee(
+      ids.branchId,
+      ids.employeeId,
+      BigInt(req.user!.id),
+      req.user!.role,
+      req.body,
+    );
+    res.status(200).json({ success: true, message: 'Empleado cambiado de sucursal.', data });
+  } catch (error) {
+    handleError(error, res, next);
+  }
+}
+
+export async function myBranches(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const data = await listMyBranches(BigInt(req.user!.id), req.user!.role);
+    res.status(200).json({ success: true, message: 'Operación realizada correctamente.', data });
   } catch (error) {
     handleError(error, res, next);
   }
