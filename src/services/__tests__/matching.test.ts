@@ -271,6 +271,7 @@ describe('API-24: Algoritmo de Emparejamiento', () => {
           reviews_count: 20,
           base_price: '400.00',
           open_now: true,
+          online_now: false,
         },
         {
           id: '20',
@@ -285,6 +286,7 @@ describe('API-24: Algoritmo de Emparejamiento', () => {
           reviews_count: 15,
           base_price: '200.00',
           open_now: true,
+          online_now: false,
         },
         {
           id: '30',
@@ -299,6 +301,7 @@ describe('API-24: Algoritmo de Emparejamiento', () => {
           reviews_count: 2,
           base_price: '180.00',
           open_now: false, // Cerrado
+          online_now: false,
         },
       ];
 

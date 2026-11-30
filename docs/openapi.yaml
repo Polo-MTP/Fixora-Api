@@ -2792,6 +2792,7 @@ paths:
             default: recomendado
         - in: query
           name: available_now
+          description: Solo sucursales en su horario y con al menos un técnico en línea (API-61). Si Redis no responde, solo se revisa el horario.
           schema:
             type: boolean
             default: false
@@ -3029,7 +3030,8 @@ paths:
       summary: 'Listar mis solicitudes'
       description: |
         El cliente ve las suyas; el proveedor y el gerente, las de sus sucursales; el empleado, las
-        que tiene asignadas o le llegaron.
+        que tiene asignadas o le llegaron. `status` acepta un estado o varios separados por coma
+        (API-60), por ejemplo `aceptada,agendada,en_camino,llegado` o `completada,cancelada`.
       x-estado: implementado
       x-ticket: API-26
       security:
@@ -3037,8 +3039,10 @@ paths:
       parameters:
         - in: query
           name: status
+          description: Uno o varios estados separados por coma.
           schema:
-            $ref: '#/components/schemas/ServiceRequestStatus'
+            type: string
+            example: completada,cancelada
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -8549,6 +8553,10 @@ components:
             - type: 'null'
         open_now:
           type: boolean
+          description: La sucursal está en su horario y acepta solicitudes.
+        online_now:
+          type: boolean
+          description: Hay al menos un técnico de la sucursal en línea ahora (API-61).
 
     # ------------------------------------------------------------------------
     # Notificaciones

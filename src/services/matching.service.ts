@@ -148,7 +148,7 @@ export class MatchingService {
       longitude: item.longitude,
       distance_km: item.distance_km,
       open_now: item.open_now,
-      is_online_in_redis: false,
+      is_online_in_redis: item.online_now,
       rating_avg: item.rating_avg,
       reviews_count: item.reviews_count,
       base_price: item.base_price,

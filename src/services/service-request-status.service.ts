@@ -37,6 +37,7 @@ import { trackingService } from './tracking.service.ts';
 import { displayName, partiesToShow, type VehicleView } from './active-service.rules.ts';
 import { isBranchVerified } from './supplier-verification.rules.ts';
 import { isValidServiceRequestTransition } from '../utils/service-request-transitions.ts';
+import { dbStatusesFor, parseStatusFilter } from '../utils/service-request-status-filter.ts';
 import {
   closePriceForCompletion,
   loadPriceAdjustments,
@@ -549,18 +550,15 @@ export async function listServiceRequests(
   actor: RequestActor,
   query: { status?: unknown; page?: unknown; limit?: unknown },
 ) {
-  const status = parseStatus(query.status);
+  const statusFilter = parseStatusFilter(query.status, PUBLIC_STATUSES);
+  if (!statusFilter.ok) throw new BadRequestError(statusFilter.message, 'VALIDATION_ERROR');
   const { page, limit } = parsePagination(query.page, query.limit);
   const scope = await getAccessScope(actor);
   const filters: SQL[] = [scope.condition];
-  if (status) {
-    if (status === 'en_camino') {
-      filters.push(
-        or(eq(service_requests.status, 'en_camino'), eq(service_requests.status, 'en_curso'))!,
-      );
-    } else {
-      filters.push(eq(service_requests.status, status as DbStatus));
-    }
+  if (statusFilter.statuses) {
+    filters.push(
+      inArray(service_requests.status, dbStatusesFor(statusFilter.statuses) as DbStatus[]),
+    );
   }
   const where = and(...filters);
   const [countRow] = await db
