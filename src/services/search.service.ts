@@ -18,6 +18,7 @@ import { isAvailableNow } from './branch-online.rules.ts';
 import { onlineBranchIds } from './branch-online.service.ts';
 import { storageService } from './storage.service.ts';
 import { matchingService } from './matching.service.ts';
+import { NAME_SEARCH_RADIUS_KM, matchesName, parseNameQuery } from './search.rules.ts';
 import { calculateHaversineDistanceKm } from '../utils/geo.utils.ts';
 export { calculateHaversineDistanceKm } from '../utils/geo.utils.ts';
 import type {
@@ -92,10 +93,13 @@ export class SearchService {
       throw new BadRequestError('El parámetro lng es obligatorio y debe estar entre -180 y 180.');
     }
 
-    const radiusKm = query.radius_km !== undefined ? Number(query.radius_km) : 10;
-    if (isNaN(radiusKm) || radiusKm < 1 || radiusKm > 50) {
+    const requestedRadius = query.radius_km !== undefined ? Number(query.radius_km) : 10;
+    if (isNaN(requestedRadius) || requestedRadius < 1 || requestedRadius > 50) {
       throw new BadRequestError('El parámetro radius_km debe ser un número entre 1 y 50.');
     }
+    // API-68: con nombre se busca hasta NAME_SEARCH_RADIUS_KM aunque el filtro diga menos.
+    const nameQuery = parseNameQuery(query.q);
+    const radiusKm = nameQuery ? Math.max(requestedRadius, NAME_SEARCH_RADIUS_KM) : requestedRadius;
 
     const sortOption: SearchSortOption = query.sort || 'recomendado';
     const validSortOptions: SearchSortOption[] = [
@@ -250,6 +254,7 @@ export class SearchService {
 
     for (const b of verifiedBranches) {
       if (b.latitude === null || b.longitude === null) continue;
+      if (nameQuery && !matchesName(nameQuery, [b.businessName, b.name])) continue;
 
       const branchLat = Number(b.latitude);
       const branchLng = Number(b.longitude);
