@@ -27,6 +27,7 @@ import {
   ServiceRequestDispatchedEvent,
   ServiceRequestStatusChangedEvent,
 } from '../events/events/domain-events.ts';
+import { assertNoActiveImmediate } from './active-request.rules.ts';
 import { assertClientNotRestricted } from './sanction.service.ts';
 import { getServiceRequest } from './service-request-status.service.ts';
 import { redisKeys } from '../utils/redis-keys.ts';
@@ -371,6 +372,8 @@ export async function createEmergencyServiceRequest(
 
   // API-42: con una restricción temporal vigente no se pueden crear solicitudes nuevas.
   await assertClientNotRestricted(clientId);
+  // API-71: una emergencia tampoco, si ya tiene una inmediata en marcha.
+  await assertNoActiveImmediate(clientId);
 
   const [category] = await db
     .select({ id: categories.UniqueID, name: categories.name })

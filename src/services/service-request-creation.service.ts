@@ -25,6 +25,7 @@ import { eventBus } from '../events/event-bus.ts';
 import { ServiceRequestStatusChangedEvent } from '../events/events/domain-events.ts';
 import { storageService } from './storage.service.ts';
 import { timerService } from './timer.service.ts';
+import { assertNoActiveImmediate } from './active-request.rules.ts';
 import { assertClientNotRestricted } from './sanction.service.ts';
 import { checkBranchSchedule } from './technician-availability.service.ts';
 import { getServiceRequest } from './service-request-status.service.ts';
@@ -537,6 +538,8 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
   const scheduledAt = input.scheduled_at ? new Date(input.scheduled_at) : null;
   if (scheduledAt && scheduledAt.getTime() <= Date.now())
     throw new BadRequestError('scheduled_at debe ser una fecha futura.', 'VALIDATION_ERROR');
+  // API-71: «lo antes posible» solo si no tiene ya una inmediata en marcha; las citas sí.
+  if (!scheduledAt) await assertNoActiveImmediate(clientId);
   if (scheduledAt) {
     const [scheduledBranch] = await db
       .select({ timezone: branches.timezone, accepting: branches.accepting_request })
