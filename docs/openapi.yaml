@@ -2073,7 +2073,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: El correo ya está registrado (`EMAIL_ALREADY_REGISTERED`).
+          description: El correo ya está registrado (`EMAIL_ALREADY_REGISTERED`) o el negocio es de un proveedor independiente, que no da de alta empleados (`INDEPENDENT_NO_EMPLOYEES`, API-64).
           content:
             application/json:
               schema:
@@ -2109,12 +2109,16 @@ paths:
                               type: string
                             name:
                               type: string
+                            can_add_employees:
+                              type: boolean
+                              description: API-64. Falso en el negocio de un proveedor independiente.
               example:
                 success: true
                 message: Operación realizada correctamente.
                 data:
                   - id: '2'
                     name: Plomería Prueba - Matriz
+                    can_add_employees: false
         '401':
           $ref: '#/components/responses/Unauthorized'
 
