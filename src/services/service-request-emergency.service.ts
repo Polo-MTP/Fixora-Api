@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../config/database.ts';
+import { redis } from '../config/redis.ts';
 import {
   addresses,
   branches,
@@ -166,6 +167,30 @@ function getLocalScheduleParts(date: Date, timeZone: string) {
   }
 }
 
+/**
+ * API-66: los técnicos con su marca de «en línea» vigente en Redis; null si Redis no responde, y
+ * entonces cuenta solo el horario de la sucursal, como antes.
+ */
+async function onlineEmployeeIds(ids: bigint[]): Promise<Set<string> | null> {
+  if (!redis.isOpen) return null;
+  if (!ids.length) return new Set();
+  try {
+    const flags = await redis.mGet(ids.map((id) => redisKeys.technicianOnline(id)));
+    return new Set(ids.filter((_, index) => flags[index]).map((id) => id.toString()));
+  } catch {
+    return null;
+  }
+}
+
+/** Una emergencia solo le llega a quien está conectado ahora (API-66). */
+export function onlyOnline<T extends { employeeId: bigint }>(
+  candidates: T[],
+  online: Set<string> | null,
+): T[] {
+  if (!online) return candidates;
+  return candidates.filter((candidate) => online.has(candidate.employeeId.toString()));
+}
+
 async function findNearbyAvailableTechnicians(
   categoryId: bigint,
   latitude: number,
@@ -301,18 +326,21 @@ async function findNearbyAvailableTechnicians(
       .filter((id): id is string => Boolean(id)),
   );
 
-  return openCandidates
-    .filter((candidate) => !busyEmployeeIds.has(candidate.employeeId.toString()))
-    .sort((a, b) => {
-      if (a.supplierType !== b.supplierType) {
-        return a.supplierType === 'independiente' ? -1 : 1;
-      }
-      if (a.rating !== b.rating) return b.rating - a.rating;
-      return (
-        distanceInKm(latitude, longitude, a.latitude, a.longitude) -
-        distanceInKm(latitude, longitude, b.latitude, b.longitude)
-      );
-    });
+  const free = openCandidates.filter(
+    (candidate) => !busyEmployeeIds.has(candidate.employeeId.toString()),
+  );
+  const online = await onlineEmployeeIds(free.map((candidate) => candidate.employeeId));
+
+  return onlyOnline(free, online).sort((a, b) => {
+    if (a.supplierType !== b.supplierType) {
+      return a.supplierType === 'independiente' ? -1 : 1;
+    }
+    if (a.rating !== b.rating) return b.rating - a.rating;
+    return (
+      distanceInKm(latitude, longitude, a.latitude, a.longitude) -
+      distanceInKm(latitude, longitude, b.latitude, b.longitude)
+    );
+  });
 }
 
 export async function createEmergencyServiceRequest(
