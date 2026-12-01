@@ -8420,6 +8420,7 @@ components:
           type: integer
         total_jobs:
           type: integer
+          description: Servicios completados por la sucursal (API-65).
         accepting_request:
           type: boolean
         location:
