@@ -26,6 +26,7 @@ import {
   summarizePayments,
   totalToCharge,
   type PaymentMethod,
+  pageOf,
 } from './payment.rules.ts';
 import { centsToAmount, parseAmountToCents, type DbExecutor } from './price-adjustment.rules.ts';
 import { getAccessScope, getServiceRequest } from './service-request-status.service.ts';
@@ -350,7 +351,10 @@ export async function listMyPayments(actor: Actor, query: { page?: unknown; limi
  * Adeudos: servicios terminados con saldo. Para el cliente, lo que debe; para el proveedor, lo que
  * le deben. Se calcula al vuelo con los pagos confirmados, no se guarda aparte.
  */
-export async function listMyDebts(actor: Actor) {
+export async function listMyDebts(actor: Actor, query: { page?: unknown; limit?: unknown } = {}) {
+  // API-69: con page o limit se regresa por páginas; total_due y count siguen siendo de todos.
+  const paged = query.page !== undefined || query.limit !== undefined;
+  const { page, limit } = parsePagination(query);
   const scope = await getAccessScope(actor);
   const requests = await db
     .select({ request: service_requests, category: categories.name })
@@ -358,7 +362,14 @@ export async function listMyDebts(actor: Actor) {
     .leftJoin(categories, eq(service_requests.category_id, categories.UniqueID))
     .where(and(scope.condition, eq(service_requests.status, 'completada')))
     .orderBy(desc(service_requests.completed_at));
-  if (!requests.length) return { total_due: '0.00', debts: [] };
+  if (!requests.length) {
+    return {
+      total_due: '0.00',
+      count: 0,
+      debts: [],
+      pagination: paged ? pageOf([], page, limit).pagination : undefined,
+    };
+  }
 
   const ids = requests.map((row) => row.request.UniqueID);
   const payments = await db
@@ -389,7 +400,13 @@ export async function listMyDebts(actor: Actor) {
       next_reminder_at: nextReminderAllowedAt(history?.last, now),
     });
   }
-  return { total_due: centsToAmount(totalDue), debts };
+  const current = paged ? pageOf(debts, page, limit) : null;
+  return {
+    total_due: centsToAmount(totalDue),
+    count: debts.length,
+    debts: current?.items ?? debts,
+    pagination: current?.pagination,
+  };
 }
 
 /**
