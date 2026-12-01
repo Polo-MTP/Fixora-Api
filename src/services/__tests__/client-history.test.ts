@@ -144,6 +144,16 @@ describe('historial de servicios del cliente (API-48)', () => {
       assert.equal(canChat('completada', true), false);
       assert.equal(canChat('cancelada', true), false);
     });
+
+    it('API-72: el chat sigue abierto 48 horas después de terminar', () => {
+      const completed = new Date('2026-12-01T12:00:00Z');
+      const hours = (h: number) => new Date(completed.getTime() + h * 60 * 60 * 1000);
+      assert.equal(canChat('completada', true, completed, hours(1)), true);
+      assert.equal(canChat('completada', true, completed, hours(47.9)), true);
+      assert.equal(canChat('completada', true, completed, hours(48)), false);
+      assert.equal(canChat('completada', false, completed, hours(1)), false);
+      assert.equal(canChat('cancelada', true, completed, hours(1)), false);
+    });
   });
 
   describe('paymentStatus', () => {

@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import { db } from '../config/database.ts';
+import { canChat } from '../utils/client-history.ts';
 import {
   branches,
   business_supplier,
@@ -46,7 +47,6 @@ type ConversationRow = typeof conversations.$inferSelect;
 type AttachmentMime = (typeof message_attachments.$inferSelect)['mime_type'];
 
 /** Estados en los que se puede escribir. En los demás el chat queda de solo lectura. */
-const CHAT_OPEN_STATUSES: readonly string[] = ['aceptada', 'agendada', 'en_camino', 'llegado'];
 
 const IMAGE_MIME_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 const PHOTO_URL_MINUTES = 60;
@@ -153,8 +153,9 @@ export async function canAccessChat(
   return (await resolveSide(request, { id: userId, role })) !== null;
 }
 
+/** La misma regla que el historial: abierto con técnico y hasta 48 horas después de terminar (API-72). */
 function isChatOpen(request: RequestRow): boolean {
-  return request.employee_id !== null && CHAT_OPEN_STATUSES.includes(request.status);
+  return canChat(request.status, request.employee_id !== null, request.completed_at);
 }
 
 async function findConversation(requestId: bigint): Promise<ConversationRow | undefined> {
@@ -493,7 +494,7 @@ export async function sendChatMessage(requestId: bigint, actor: ChatActor, rawBo
 
   if (!canSend) {
     throw new ConflictError(
-      'La solicitud ya terminó y el chat quedó de solo lectura.',
+      'El chat se cierra 48 horas después de terminar el servicio; ya quedó de solo lectura.',
       'CHAT_CLOSED',
     );
   }
