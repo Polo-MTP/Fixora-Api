@@ -55,6 +55,8 @@ export interface AgendaBlock extends TimeRange {
   id: string;
   employeeId: string;
   reason: string;
+  /** API-67: lo que escribió el técnico. */
+  note: string | null;
 }
 
 export interface BranchHours {
@@ -180,6 +182,7 @@ export function groupAgendaByDay(
           starts_at: item.start.toISOString(),
           ends_at: item.end.toISOString(),
           reason: item.reason,
+          note: item.note,
         })),
     };
   });
@@ -189,8 +192,13 @@ export interface BlockInput {
   start?: Date;
   end?: Date;
   reason?: BlockReason;
+  /** API-67: undefined si no vino; null para borrarla al editar. */
+  note?: string | null;
   employeeId?: bigint;
 }
+
+/** Largo máximo del motivo que escribe el técnico (columna `note`). */
+export const MAX_BLOCK_NOTE = 80;
 
 function parseInstant(value: unknown, field: string): Date {
   if (typeof value !== 'string' || !value.trim()) {
@@ -210,21 +218,26 @@ export function parseBlockInput(raw: unknown, partial: boolean): BlockInput {
   }
   const body = raw as Record<string, unknown>;
   const allowed = partial
-    ? ['starts_at', 'ends_at', 'reason']
-    : ['employee_id', 'starts_at', 'ends_at', 'reason'];
+    ? ['starts_at', 'ends_at', 'reason', 'note']
+    : ['employee_id', 'starts_at', 'ends_at', 'reason', 'note'];
   const extra = Object.keys(body).filter((key) => !allowed.includes(key));
   if (extra.length) {
     throw new BadRequestError(`Campos no permitidos: ${extra.join(', ')}.`, 'VALIDATION_ERROR');
   }
   if (partial && Object.keys(body).length === 0) {
-    throw new BadRequestError('Envía al menos starts_at, ends_at o reason.', 'VALIDATION_ERROR');
+    throw new BadRequestError(
+      'Envía al menos starts_at, ends_at, reason o note.',
+      'VALIDATION_ERROR',
+    );
   }
 
   const input: BlockInput = {};
   if (body.starts_at !== undefined || !partial)
     input.start = parseInstant(body.starts_at, 'starts_at');
   if (body.ends_at !== undefined || !partial) input.end = parseInstant(body.ends_at, 'ends_at');
-  if (body.reason !== undefined || !partial) {
+  // API-67: con el motivo escrito, la lista es opcional; sin ninguno de los dos, cuenta como personal.
+  if (body.note !== undefined) input.note = parseBlockNote(body.note);
+  if (body.reason !== undefined || (!partial && body.note === undefined)) {
     if (typeof body.reason !== 'string' || !BLOCK_REASONS.includes(body.reason as BlockReason)) {
       throw new BadRequestError(
         `reason debe ser uno de: ${BLOCK_REASONS.join(', ')}.`,
@@ -240,6 +253,21 @@ export function parseBlockInput(raw: unknown, partial: boolean): BlockInput {
     input.employeeId = BigInt(body.employee_id);
   }
   return input;
+}
+
+function parseBlockNote(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== 'string') {
+    throw new BadRequestError('note debe ser un texto.', 'VALIDATION_ERROR');
+  }
+  const note = value.trim().replace(/\s+/g, ' ');
+  if (note.length > MAX_BLOCK_NOTE) {
+    throw new BadRequestError(
+      `note puede tener como máximo ${MAX_BLOCK_NOTE} caracteres.`,
+      'VALIDATION_ERROR',
+    );
+  }
+  return note || null;
 }
 
 /** Que termine después de empezar, que no haya terminado ya y que no dure más de [MAX_BLOCK_DAYS]. */

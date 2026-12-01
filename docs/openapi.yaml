@@ -5877,7 +5877,6 @@ paths:
               required:
                 - starts_at
                 - ends_at
-                - reason
               properties:
                 employee_id:
                   type: string
@@ -5890,10 +5889,16 @@ paths:
                 reason:
                   type: string
                   enum: [vacaciones, personal, ocupado]
+                  description: Obligatorio si no viene `note`; con `note` y sin `reason` se guarda `personal`.
+                note:
+                  type: string
+                  maxLength: 80
+                  nullable: true
+                  description: API-67. Motivo que escribe el técnico; con él, `reason` es opcional.
             example:
               starts_at: '2026-12-01T16:00:00Z'
               ends_at: '2026-12-01T18:00:00Z'
-              reason: personal
+              note: Comida
       responses:
         '201':
           description: Bloqueo creado.
@@ -5951,6 +5956,11 @@ paths:
                 reason:
                   type: string
                   enum: [vacaciones, personal, ocupado]
+                note:
+                  type: string
+                  maxLength: 80
+                  nullable: true
+                  description: API-67. Motivo que escribe el técnico; `null` o vacío lo borra.
       responses:
         '200':
           description: Bloqueo actualizado.
@@ -6619,6 +6629,10 @@ components:
         reason:
           type: string
           enum: [vacaciones, personal, ocupado]
+        note:
+          type: string
+          nullable: true
+          description: API-67. Lo que escribió el técnico; si es null se muestra `reason`.
         created_at:
           type: string
           format: date-time
