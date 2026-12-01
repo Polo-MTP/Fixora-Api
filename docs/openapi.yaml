@@ -3106,7 +3106,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: La sucursal no acepta solicitudes ahora o el horario ya no está libre (`BRANCH_NOT_AVAILABLE`, `SLOT_TAKEN`).
+          description: La sucursal no acepta solicitudes ahora, está fuera de su horario para una solicitud sin `scheduled_at` o el horario ya no está libre (`BRANCH_NOT_AVAILABLE`, `OUTSIDE_BRANCH_SCHEDULE`, `SLOT_TAKEN`).
           content:
             application/json:
               schema:
