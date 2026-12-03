@@ -287,6 +287,9 @@ export class NotificationObserver implements Observer<DomainEvent> {
       return;
     }
 
+    // API-62: el cliente ya recibió el aviso del rechazo; el de «expiró» solo confunde.
+    if (toStatus === 'expirada' && payload.rejectedByProvider) return;
+
     let message = `El estado de tu solicitud cambió a "${toStatus}".`;
 
     if (toStatus === 'aceptada') {
