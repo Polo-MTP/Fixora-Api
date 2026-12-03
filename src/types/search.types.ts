@@ -35,6 +35,8 @@ export interface BranchSearchResultItem {
   open_now: boolean;
   /** Hay al menos un técnico en línea ahora (API-61). */
   online_now: boolean;
+  /** Todos sus técnicos atienden otro servicio: solo se puede agendar (API-75). */
+  busy_now: boolean;
 }
 
 export interface PaginationResponse {

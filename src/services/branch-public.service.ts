@@ -19,6 +19,7 @@ import { portfolioService } from './portfolio.service.ts';
 import { listBranchReviews } from './review.service.ts';
 import { storageService } from './storage.service.ts';
 import { isBranchVerified } from './supplier-verification.rules.ts';
+import { isBranchBusy } from './technician-busy.rules.ts';
 import type {
   BranchCategoryResponse,
   BranchPublicLocation,
@@ -232,6 +233,7 @@ export class BranchPublicService {
       reviews_count: branchRow.reviews_count,
       total_jobs: Number(jobs?.total ?? 0),
       accepting_request: branchRow.accepting_request,
+      busy_now: await isBranchBusy(branchId),
       location,
       schedules,
       categories: categoriesList,

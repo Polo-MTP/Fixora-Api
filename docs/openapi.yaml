@@ -3173,7 +3173,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: La sucursal no acepta solicitudes ahora, está fuera de su horario para una solicitud sin `scheduled_at`, el horario ya no está libre, o el cliente ya tiene una solicitud inmediata en marcha y pide otra sin `scheduled_at` (`BRANCH_NOT_AVAILABLE`, `OUTSIDE_BRANCH_SCHEDULE`, `SLOT_TAKEN`, `ACTIVE_SERVICE_IN_PROGRESS`, API-71).
+          description: La sucursal no acepta solicitudes ahora, está fuera de su horario para una solicitud sin `scheduled_at`, el horario ya no está libre, el cliente ya tiene una solicitud inmediata en marcha y pide otra sin `scheduled_at`, o todos los técnicos de la sucursal atienden otro servicio y se pide sin `scheduled_at` (`BRANCH_NOT_AVAILABLE`, `OUTSIDE_BRANCH_SCHEDULE`, `SLOT_TAKEN`, `ACTIVE_SERVICE_IN_PROGRESS`, `BRANCH_BUSY`, API-71, API-75).
           content:
             application/json:
               schema:
@@ -8516,6 +8516,9 @@ components:
           description: Servicios completados por la sucursal (API-65).
         accepting_request:
           type: boolean
+        busy_now:
+          type: boolean
+          description: Todos sus técnicos están atendiendo otro servicio; solo se puede agendar una cita (API-75).
         location:
           type: object
           description: Solo colonia, municipio y coordenadas; la dirección exacta no es pública.
@@ -8655,6 +8658,9 @@ components:
         online_now:
           type: boolean
           description: Hay al menos un técnico de la sucursal en línea ahora (API-61).
+        busy_now:
+          type: boolean
+          description: Todos sus técnicos están atendiendo otro servicio; con `available_now` no sale (API-75).
 
     # ------------------------------------------------------------------------
     # Notificaciones

@@ -31,6 +31,7 @@ import {
   users,
 } from '../../database/schema/tables.ts';
 import { fcmService } from '../../services/fcm.service.ts';
+import { busyEmployeeIds } from '../../services/technician-busy.rules.ts';
 import { hasActiveConnection } from '../../realtime/websocket.server.ts';
 import { formatSanctionDate, notifiesUser } from '../../utils/sanction-validation.ts';
 
@@ -49,6 +50,8 @@ export interface NotificationRecord {
 export type ProviderRecipientProvider = (target: {
   employeeId: string | null;
   branchId: string;
+  /** Solicitud inmediata: no le suena a quien está atendiendo otro servicio (API-75). */
+  skipBusy?: boolean;
 }) => Promise<string[]>;
 
 export type NotificationPersister = (record: NotificationRecord) => Promise<void>;
@@ -130,6 +133,7 @@ export class NotificationObserver implements Observer<DomainEvent> {
   private async defaultProviderRecipientProvider(target: {
     employeeId: string | null;
     branchId: string;
+    skipBusy?: boolean;
   }): Promise<string[]> {
     if (target.employeeId) {
       const [employee] = await db
@@ -144,7 +148,7 @@ export class NotificationObserver implements Observer<DomainEvent> {
     const branchId = BigInt(target.branchId);
 
     const staff = await db
-      .select({ userId: employees.user_id })
+      .select({ id: employees.UniqueID, userId: employees.user_id })
       .from(employees)
       .where(and(eq(employees.branch_id, branchId), eq(employees.active, true)));
 
@@ -161,7 +165,14 @@ export class NotificationObserver implements Observer<DomainEvent> {
         ),
       );
 
-    return Array.from(new Set([...staff, ...owners].map((row) => row.userId.toString())));
+    const recipients = new Set([...staff, ...owners].map((row) => row.userId.toString()));
+    if (target.skipBusy) {
+      const busy = await busyEmployeeIds(staff.map((member) => member.id));
+      for (const member of staff) {
+        if (busy.has(member.id.toString())) recipients.delete(member.userId.toString());
+      }
+    }
+    return Array.from(recipients);
   }
 
   private async defaultAdministratorRecipientProvider(): Promise<string[]> {
@@ -281,7 +292,12 @@ export class NotificationObserver implements Observer<DomainEvent> {
     // La de emergencia avisa en el despacho.
     if (fromStatus === null) {
       if (toStatus === 'pendiente' && payload.branchId) {
-        await this.notifyIncomingRequest(requestId, payload.employeeId ?? null, payload.branchId);
+        await this.notifyIncomingRequest(
+          requestId,
+          payload.employeeId ?? null,
+          payload.branchId,
+          !payload.scheduled,
+        );
       }
 
       return;
@@ -329,10 +345,12 @@ export class NotificationObserver implements Observer<DomainEvent> {
     requestId: string,
     employeeId: string | null,
     branchId: string,
+    immediate: boolean,
   ): Promise<void> {
     const recipients = await this.providerRecipientProvider({
       employeeId,
       branchId,
+      ...(immediate ? { skipBusy: true } : {}),
     });
 
     await Promise.all(

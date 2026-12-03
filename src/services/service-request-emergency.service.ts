@@ -28,6 +28,7 @@ import {
   ServiceRequestStatusChangedEvent,
 } from '../events/events/domain-events.ts';
 import { assertNoActiveImmediate } from './active-request.rules.ts';
+import { busyEmployeeIds } from './technician-busy.rules.ts';
 import { assertClientNotRestricted } from './sanction.service.ts';
 import { getServiceRequest } from './service-request-status.service.ts';
 import { redisKeys } from '../utils/redis-keys.ts';
@@ -35,14 +36,6 @@ import { timerService } from './timer.service.ts';
 
 const EMERGENCY_RADIUS_KM = 10;
 const EMERGENCY_EXPIRATION_MINUTES = 5;
-const ACTIVE_REQUEST_STATUSES = [
-  'pendiente',
-  'aceptada',
-  'agendada',
-  'en_curso',
-  'en_camino',
-  'llegado',
-] as const;
 
 interface EmergencyRequestInput {
   client_uuid: string;
@@ -299,15 +292,9 @@ async function findNearbyAvailableTechnicians(
   if (!openCandidates.length) return [];
 
   const employeeIds = openCandidates.map((candidate) => candidate.employeeId);
-  const busyAssignments = await db
-    .select({ employeeId: service_requests.employee_id })
-    .from(service_requests)
-    .where(
-      and(
-        inArray(service_requests.employee_id, employeeIds),
-        inArray(service_requests.status, [...ACTIVE_REQUEST_STATUSES]),
-      ),
-    );
+  // API-75: ocupado solo con un servicio en marcha o una cita que empieza pronto, no con
+  // cualquier cita agendada.
+  const inService = await busyEmployeeIds(employeeIds, now);
 
   const busyDispatches = await db
     .select({ employeeId: request_dispatches.employee_id })
@@ -321,15 +308,9 @@ async function findNearbyAvailableTechnicians(
       ),
     );
 
-  const busyEmployeeIds = new Set(
-    [...busyAssignments, ...busyDispatches]
-      .map((row) => row.employeeId?.toString())
-      .filter((id): id is string => Boolean(id)),
-  );
+  const busy = new Set([...inService, ...busyDispatches.map((row) => row.employeeId.toString())]);
 
-  const free = openCandidates.filter(
-    (candidate) => !busyEmployeeIds.has(candidate.employeeId.toString()),
-  );
+  const free = openCandidates.filter((candidate) => !busy.has(candidate.employeeId.toString()));
   const online = await onlineEmployeeIds(free.map((candidate) => candidate.employeeId));
 
   return onlyOnline(free, online).sort((a, b) => {
