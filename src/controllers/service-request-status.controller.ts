@@ -29,6 +29,7 @@ export async function listMyServiceRequests(req: Request, res: Response, next: N
   try {
     const result = await listServiceRequests(actorFromRequest(req), {
       status: req.query.status,
+      scheduled: req.query.scheduled,
       page: req.query.page,
       limit: req.query.limit,
     });

@@ -14,6 +14,8 @@ export interface SearchBranchesQuery {
    * que la sucursal tenga algún servicio a ese precio o menos.
    */
   max_price?: number;
+  /** API-68: parte del nombre del negocio o de la sucursal. */
+  q?: string;
   page?: number;
   limit?: number;
 }
