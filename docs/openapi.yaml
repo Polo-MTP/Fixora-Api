@@ -4333,8 +4333,8 @@ paths:
         viejos usa `before` con el `next_before` de la respuesta. Después de una desconexión, `after`
         con el id del último mensaje recibido devuelve los que faltan. `before` y `after` no se combinan.
 
-        Cuando la solicitud termina (completada, cancelada) el chat queda de solo lectura
-        (`can_send: false`). No marca mensajes como leídos: eso se hace con `POST .../chat/read`.
+        Al completarse, el chat sigue abierto 48 horas para dudas del trabajo o del pago (API-72);
+        después, o si se cancela, queda de solo lectura (`can_send: false`). No marca mensajes como leídos: eso se hace con `POST .../chat/read`.
       x-estado: implementado
       x-ticket: API-35
       security:
@@ -4461,7 +4461,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: El chat no está disponible (`CHAT_NOT_AVAILABLE`) o la solicitud terminó (`CHAT_CLOSED`).
+          description: El chat no está disponible (`CHAT_NOT_AVAILABLE`) o ya se cerró, porque la solicitud se canceló o terminó hace más de 48 horas (`CHAT_CLOSED`).
           content:
             application/json:
               schema:
@@ -10543,6 +10543,7 @@ components:
           type: boolean
         can_chat:
           type: boolean
+          description: Con técnico asignado, hasta 48 horas después de terminar (API-72).
 
     ActiveClientService:
       type: object

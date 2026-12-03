@@ -428,7 +428,7 @@ export async function getClientService(actor: Actor, rawId: unknown) {
       resolved_at: iso(report.resolved_at),
     })),
     can_track: canTrack(request.status),
-    can_chat: canChat(request.status, request.employee_id !== null),
+    can_chat: canChat(request.status, request.employee_id !== null, request.completed_at),
   };
 }
 
@@ -502,7 +502,7 @@ export async function getActiveClientService(actor: Actor) {
       accepted_at: iso(request.accepted_at),
       arrived_at: iso(request.arrived_at),
       can_track: canTrack(request.status),
-      can_chat: canChat(request.status, request.employee_id !== null),
+      can_chat: canChat(request.status, request.employee_id !== null, request.completed_at),
     },
     active_count: rows.length,
   };

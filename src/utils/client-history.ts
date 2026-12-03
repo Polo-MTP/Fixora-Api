@@ -143,10 +143,25 @@ export function canTrack(status: string): boolean {
   return status === 'en_camino' || status === 'en_curso' || status === 'llegado';
 }
 
-/** El chat existe desde que un técnico acepta y hasta que el servicio termina. */
-export function canChat(status: string, hasTechnician: boolean): boolean {
+/** API-72: después de terminar, el chat sigue abierto este tiempo para dudas del trabajo o el pago. */
+export const CHAT_AFTER_COMPLETION_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * El chat existe desde que un técnico acepta y sigue abierto hasta 48 horas después de que el
+ * servicio termina (API-72). Cancelado o vencido, se cierra.
+ */
+export function canChat(
+  status: string,
+  hasTechnician: boolean,
+  completedAt: Date | null = null,
+  now = new Date(),
+): boolean {
+  if (!hasTechnician) return false;
+  if (['aceptada', 'agendada', 'en_camino', 'en_curso', 'llegado'].includes(status)) return true;
   return (
-    hasTechnician && ['aceptada', 'agendada', 'en_camino', 'en_curso', 'llegado'].includes(status)
+    status === 'completada' &&
+    completedAt !== null &&
+    now.getTime() - completedAt.getTime() < CHAT_AFTER_COMPLETION_MS
   );
 }
 
