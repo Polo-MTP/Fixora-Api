@@ -4002,6 +4002,19 @@ paths:
       x-ticket: API-37
       security:
         - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          description: API-69. Con page o limit se regresa por páginas y viene `pagination`; sin ellos, todos.
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
       responses:
         '200':
           description: Adeudos y la suma de lo que falta.
@@ -4017,6 +4030,9 @@ paths:
                         properties:
                           total_due:
                             $ref: '#/components/schemas/Money'
+                          count:
+                            type: integer
+                            description: API-69. Cuántos adeudos hay en total, aunque se pida una página.
                           debts:
                             type: array
                             items:
