@@ -391,6 +391,8 @@ export const schedule_blocks = pgTable('schedule_blocks', {
   starts_at: timestamp('starts_at').notNull(),
   ends_at: timestamp('ends_at').notNull(),
   reason: scheduleBlockReasonEnum('reason').notNull(),
+  // API-67: lo que escribe el técnico; si no hay, la app muestra el motivo de la lista.
+  note: varchar('note', { length: 80 }),
   created_at: timestamp('created_at').notNull().defaultNow(),
 });
 

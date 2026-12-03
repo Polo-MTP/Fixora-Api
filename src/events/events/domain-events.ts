@@ -61,6 +61,8 @@ export interface ServiceRequestStatusChangedPayload {
   reason?: string | null;
   /** La transacción de dominio ya insertó service_request_events. */
   historyPersisted?: boolean;
+  /** API-62: expiró después de que el proveedor la rechazó; el cliente ya tiene ese aviso. */
+  rejectedByProvider?: boolean;
 }
 
 export class ServiceRequestStatusChangedEvent extends BaseDomainEvent<ServiceRequestStatusChangedPayload> {

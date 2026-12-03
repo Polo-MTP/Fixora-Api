@@ -39,7 +39,7 @@ function appointment(
 }
 
 function block(id: string, start: string, end: string): AgendaBlock {
-  return { id, employeeId: '2', start: at(start), end: at(end), reason: 'personal' };
+  return { id, employeeId: '2', start: at(start), end: at(end), reason: 'personal', note: null };
 }
 
 describe('API-45: agenda del proveedor', () => {
@@ -180,6 +180,26 @@ describe('API-45: agenda del proveedor', () => {
     assert.deepEqual(parseBlockInput({ reason: 'vacaciones' }, true), { reason: 'vacaciones' });
     assert.throws(() => parseBlockInput({}, true), BadRequestError);
     assert.throws(() => parseBlockInput({ employee_id: '3' }, true), BadRequestError);
+  });
+
+  it('API-67: el técnico escribe el motivo y la lista queda opcional', () => {
+    const range = { starts_at: '2026-12-01T16:00:00Z', ends_at: '2026-12-01T18:00:00Z' };
+    const written = parseBlockInput({ ...range, note: '  Junta   con proveedores ' }, false);
+    assert.equal(written.note, 'Junta con proveedores');
+    assert.equal(written.reason, undefined);
+
+    // Sin motivo escrito ni de la lista sigue pidiendo uno de la lista, como antes.
+    assert.throws(() => parseBlockInput(range, false), BadRequestError);
+    assert.throws(
+      () => parseBlockInput({ ...range, note: 'x'.repeat(81) }, false),
+      BadRequestError,
+    );
+    assert.throws(() => parseBlockInput({ ...range, note: 5 }, false), BadRequestError);
+
+    // Al editar se puede cambiar o borrar.
+    assert.deepEqual(parseBlockInput({ note: 'Comida' }, true), { note: 'Comida' });
+    assert.deepEqual(parseBlockInput({ note: null }, true), { note: null });
+    assert.deepEqual(parseBlockInput({ note: '   ' }, true), { note: null });
   });
 
   it('un bloqueo termina después de empezar, no ya pasado y dura hasta 60 días', () => {
