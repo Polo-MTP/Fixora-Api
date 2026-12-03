@@ -200,6 +200,7 @@ async function loadBlocks(employeeIds: bigint[], range: TimeRange, excludeId?: b
     start: row.starts_at,
     end: row.ends_at,
     reason: row.reason,
+    note: row.note,
   }));
 }
 
@@ -252,6 +253,7 @@ function serializeBlock(row: typeof schedule_blocks.$inferSelect) {
     starts_at: row.starts_at.toISOString(),
     ends_at: row.ends_at.toISOString(),
     reason: row.reason,
+    note: row.note,
     created_at: row.created_at.toISOString(),
   };
 }
@@ -289,7 +291,8 @@ export async function createBlock(actor: Actor, raw: unknown) {
       employee_id: employeeId,
       starts_at: range.start,
       ends_at: range.end,
-      reason: input.reason!,
+      reason: input.reason ?? 'personal',
+      note: input.note ?? null,
     })
     .returning();
   return serializeBlock(created!);
@@ -317,7 +320,12 @@ export async function updateBlock(actor: Actor, rawId: unknown, raw: unknown) {
 
   const [updated] = await db
     .update(schedule_blocks)
-    .set({ starts_at: range.start, ends_at: range.end, reason: input.reason ?? block.reason })
+    .set({
+      starts_at: range.start,
+      ends_at: range.end,
+      reason: input.reason ?? block.reason,
+      note: input.note === undefined ? block.note : input.note,
+    })
     .where(eq(schedule_blocks.UniqueID, block.UniqueID))
     .returning();
   return serializeBlock(updated!);
