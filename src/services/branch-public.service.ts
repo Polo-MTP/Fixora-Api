@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray } from 'drizzle-orm';
 import { db } from '../config/database.ts';
 import {
   addresses,
@@ -11,6 +11,7 @@ import {
   employees,
   employee_profiles,
   employee_vehicles,
+  service_requests,
   suppliers,
 } from '../database/schema/tables.ts';
 import { NotFoundError } from '../errors/app-error.ts';
@@ -46,7 +47,6 @@ export class BranchPublicService {
         id: branches.UniqueID,
         name: branches.name,
         phone: branches.phone,
-        total_jobs: branches.total_jobs,
         accepting_request: branches.accepting_request,
         description: branches.description,
         rating_avg: branches.rating_avg,
@@ -68,6 +68,14 @@ export class BranchPublicService {
     if (!branchRow) {
       throw new NotFoundError('Sucursal no encontrada.');
     }
+
+    // API-65: branches.total_jobs nunca se actualizaba; se cuentan los servicios completados.
+    const [jobs] = await db
+      .select({ total: count() })
+      .from(service_requests)
+      .where(
+        and(eq(service_requests.branch_id, branchId), eq(service_requests.status, 'completada')),
+      );
 
     // 2. Obtener el proveedor vinculado al negocio
     const [supplierRow] = await db
@@ -222,7 +230,7 @@ export class BranchPublicService {
       // Un decimal, igual que en la búsqueda, para que ambas pantallas muestren la misma cifra.
       rating_avg: Math.round(Number(branchRow.rating_avg ?? 0) * 10) / 10,
       reviews_count: branchRow.reviews_count,
-      total_jobs: Number(branchRow.total_jobs),
+      total_jobs: Number(jobs?.total ?? 0),
       accepting_request: branchRow.accepting_request,
       location,
       schedules,
