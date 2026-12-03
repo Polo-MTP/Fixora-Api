@@ -13,6 +13,7 @@ import { errorHandler, notFoundHandler } from './middlewares/error.middleware.ts
 import { apiRouter } from './routes/index.ts';
 import authRoutes from './routes/auth.routes.ts';
 import testAuthRoutes from './routes/auth.test.routes.ts';
+import devTripRoutes from './routes/dev-trip.routes.ts';
 
 import categoriesRoutes from './routes/categories.routes.ts';
 import accountRoutes from './routes/account.routes.ts';
@@ -145,6 +146,8 @@ app.use('/api/branches', branchEmployeeRoutes);
 // Rutas de pruebas, únicamente fuera de producción
 if (ENV.NODE_ENV !== 'production') {
   app.use('/api/dev', testAuthRoutes);
+  // API-73: mover al técnico por la ruta sin manejar, para probar el seguimiento.
+  app.use('/api/dev', devTripRoutes);
 }
 
 // Manejadores globales

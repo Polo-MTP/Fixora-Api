@@ -526,6 +526,53 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/dev/service-requests/{id}/simulate-trip:
+    post:
+      tags:
+        - Desarrollo
+      summary: '[API-73] Simular el recorrido del técnico'
+      description: |
+        Solo fuera de producción. Mueve al técnico asignado por la ruta hasta unos metros del
+        domicilio, registrando una posición cada `interval_seconds`, como si la mandara desde el
+        celular. Sirve para probar el seguimiento sin manejar. La solicitud debe estar en camino.
+        Si no se manda `latitude` y `longitude`, sale desde su última posición o, si no hay, a
+        unos 2 km al norte del domicilio. Empezar otra simulación detiene la anterior.
+      operationId: simulateTrip
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                latitude:
+                  type: number
+                longitude:
+                  type: number
+                steps:
+                  type: integer
+                  minimum: 2
+                  maximum: 120
+                  default: 40
+                interval_seconds:
+                  type: number
+                  minimum: 1
+                  maximum: 30
+                  default: 4
+      responses:
+        '202':
+          description: Recorrido en marcha.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          description: Solo el técnico asignado (`INSUFFICIENT_PERMISSIONS`).
+        '409':
+          description: La solicitud no está en camino (`NOT_IN_TRANSIT`) o no tiene domicilio con ubicación (`NO_DESTINATION`).
+
   /api/dev/users:
     post:
       tags:
