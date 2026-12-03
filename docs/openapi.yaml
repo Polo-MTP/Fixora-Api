@@ -2073,7 +2073,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: El correo ya está registrado (`EMAIL_ALREADY_REGISTERED`).
+          description: El correo ya está registrado (`EMAIL_ALREADY_REGISTERED`) o el negocio es de un proveedor independiente, que no da de alta empleados (`INDEPENDENT_NO_EMPLOYEES`, API-64).
           content:
             application/json:
               schema:
@@ -2109,12 +2109,16 @@ paths:
                               type: string
                             name:
                               type: string
+                            can_add_employees:
+                              type: boolean
+                              description: API-64. Falso en el negocio de un proveedor independiente.
               example:
                 success: true
                 message: Operación realizada correctamente.
                 data:
                   - id: '2'
                     name: Plomería Prueba - Matriz
+                    can_add_employees: false
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -3114,7 +3118,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: La sucursal no acepta solicitudes ahora o el horario ya no está libre (`BRANCH_NOT_AVAILABLE`, `SLOT_TAKEN`).
+          description: La sucursal no acepta solicitudes ahora, está fuera de su horario para una solicitud sin `scheduled_at` o el horario ya no está libre (`BRANCH_NOT_AVAILABLE`, `OUTSIDE_BRANCH_SCHEDULE`, `SLOT_TAKEN`).
           content:
             application/json:
               schema:
@@ -5885,7 +5889,6 @@ paths:
               required:
                 - starts_at
                 - ends_at
-                - reason
               properties:
                 employee_id:
                   type: string
@@ -5898,10 +5901,16 @@ paths:
                 reason:
                   type: string
                   enum: [vacaciones, personal, ocupado]
+                  description: Obligatorio si no viene `note`; con `note` y sin `reason` se guarda `personal`.
+                note:
+                  type: string
+                  maxLength: 80
+                  nullable: true
+                  description: API-67. Motivo que escribe el técnico; con él, `reason` es opcional.
             example:
               starts_at: '2026-12-01T16:00:00Z'
               ends_at: '2026-12-01T18:00:00Z'
-              reason: personal
+              note: Comida
       responses:
         '201':
           description: Bloqueo creado.
@@ -5959,6 +5968,11 @@ paths:
                 reason:
                   type: string
                   enum: [vacaciones, personal, ocupado]
+                note:
+                  type: string
+                  maxLength: 80
+                  nullable: true
+                  description: API-67. Motivo que escribe el técnico; `null` o vacío lo borra.
       responses:
         '200':
           description: Bloqueo actualizado.
@@ -6627,6 +6641,10 @@ components:
         reason:
           type: string
           enum: [vacaciones, personal, ocupado]
+        note:
+          type: string
+          nullable: true
+          description: API-67. Lo que escribió el técnico; si es null se muestra `reason`.
         created_at:
           type: string
           format: date-time
@@ -8424,6 +8442,7 @@ components:
           type: integer
         total_jobs:
           type: integer
+          description: Servicios completados por la sucursal (API-65).
         accepting_request:
           type: boolean
         location:
