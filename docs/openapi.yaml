@@ -3055,6 +3055,14 @@ paths:
           schema:
             type: string
             example: completada,cancelada
+        - in: query
+          name: scheduled
+          description: >-
+            API-70. `true` solo citas (con `scheduled_at`); `false` solo inmediatas. Con
+            `status=pendiente&scheduled=true&limit=1`, `pagination.total` son las citas por aprobar.
+          schema:
+            type: string
+            enum: ['true', 'false']
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
       responses:

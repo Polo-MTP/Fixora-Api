@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 
 import { db } from '../config/database.ts';
@@ -37,7 +37,11 @@ import { trackingService } from './tracking.service.ts';
 import { displayName, partiesToShow, type VehicleView } from './active-service.rules.ts';
 import { isBranchVerified } from './supplier-verification.rules.ts';
 import { isValidServiceRequestTransition } from '../utils/service-request-transitions.ts';
-import { dbStatusesFor, parseStatusFilter } from '../utils/service-request-status-filter.ts';
+import {
+  dbStatusesFor,
+  parseScheduledFilter,
+  parseStatusFilter,
+} from '../utils/service-request-status-filter.ts';
 import {
   closePriceForCompletion,
   loadPriceAdjustments,
@@ -548,16 +552,25 @@ export async function serializeServiceRequestForResponse(requestId: bigint, view
 
 export async function listServiceRequests(
   actor: RequestActor,
-  query: { status?: unknown; page?: unknown; limit?: unknown },
+  query: { status?: unknown; scheduled?: unknown; page?: unknown; limit?: unknown },
 ) {
   const statusFilter = parseStatusFilter(query.status, PUBLIC_STATUSES);
   if (!statusFilter.ok) throw new BadRequestError(statusFilter.message, 'VALIDATION_ERROR');
+  const scheduledFilter = parseScheduledFilter(query.scheduled);
+  if (!scheduledFilter.ok) throw new BadRequestError(scheduledFilter.message, 'VALIDATION_ERROR');
   const { page, limit } = parsePagination(query.page, query.limit);
   const scope = await getAccessScope(actor);
   const filters: SQL[] = [scope.condition];
   if (statusFilter.statuses) {
     filters.push(
       inArray(service_requests.status, dbStatusesFor(statusFilter.statuses) as DbStatus[]),
+    );
+  }
+  if (scheduledFilter.scheduled !== undefined) {
+    filters.push(
+      scheduledFilter.scheduled
+        ? isNotNull(service_requests.scheduled_at)
+        : isNull(service_requests.scheduled_at),
     );
   }
   const where = and(...filters);
