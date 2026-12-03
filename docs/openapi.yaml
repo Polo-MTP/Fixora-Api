@@ -2120,7 +2120,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: El correo ya está registrado (`EMAIL_ALREADY_REGISTERED`).
+          description: El correo ya está registrado (`EMAIL_ALREADY_REGISTERED`) o el negocio es de un proveedor independiente, que no da de alta empleados (`INDEPENDENT_NO_EMPLOYEES`, API-64).
           content:
             application/json:
               schema:
@@ -2156,12 +2156,16 @@ paths:
                               type: string
                             name:
                               type: string
+                            can_add_employees:
+                              type: boolean
+                              description: API-64. Falso en el negocio de un proveedor independiente.
               example:
                 success: true
                 message: Operación realizada correctamente.
                 data:
                   - id: '2'
                     name: Plomería Prueba - Matriz
+                    can_add_employees: false
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -2858,6 +2862,14 @@ paths:
           schema:
             type: number
             exclusiveMinimum: 0
+        - in: query
+          name: q
+          description: >-
+            API-68. Parte del nombre del negocio o de la sucursal, sin importar acentos ni mayúsculas;
+            cada palabra debe aparecer. Con q el radio es de al menos 50 km.
+          schema:
+            type: string
+            maxLength: 100
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -3090,6 +3102,14 @@ paths:
           schema:
             type: string
             example: completada,cancelada
+        - in: query
+          name: scheduled
+          description: >-
+            API-70. `true` solo citas (con `scheduled_at`); `false` solo inmediatas. Con
+            `status=pendiente&scheduled=true&limit=1`, `pagination.total` son las citas por aprobar.
+          schema:
+            type: string
+            enum: ['true', 'false']
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -3153,7 +3173,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: La sucursal no acepta solicitudes ahora o el horario ya no está libre (`BRANCH_NOT_AVAILABLE`, `SLOT_TAKEN`).
+          description: La sucursal no acepta solicitudes ahora, está fuera de su horario para una solicitud sin `scheduled_at`, el horario ya no está libre, o el cliente ya tiene una solicitud inmediata en marcha y pide otra sin `scheduled_at` (`BRANCH_NOT_AVAILABLE`, `OUTSIDE_BRANCH_SCHEDULE`, `SLOT_TAKEN`, `ACTIVE_SERVICE_IN_PROGRESS`, API-71).
           content:
             application/json:
               schema:
@@ -3203,7 +3223,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: No hay técnicos disponibles cerca (`NO_TECHNICIANS_AVAILABLE`).
+          description: No hay técnicos disponibles cerca (`NO_TECHNICIANS_AVAILABLE`) o el cliente ya tiene una solicitud inmediata en marcha (`ACTIVE_SERVICE_IN_PROGRESS`, API-71).
           content:
             application/json:
               schema:
@@ -4037,6 +4057,19 @@ paths:
       x-ticket: API-37
       security:
         - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          description: API-69. Con page o limit se regresa por páginas y viene `pagination`; sin ellos, todos.
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
       responses:
         '200':
           description: Adeudos y la suma de lo que falta.
@@ -4052,6 +4085,9 @@ paths:
                         properties:
                           total_due:
                             $ref: '#/components/schemas/Money'
+                          count:
+                            type: integer
+                            description: API-69. Cuántos adeudos hay en total, aunque se pida una página.
                           debts:
                             type: array
                             items:
@@ -4344,8 +4380,8 @@ paths:
         viejos usa `before` con el `next_before` de la respuesta. Después de una desconexión, `after`
         con el id del último mensaje recibido devuelve los que faltan. `before` y `after` no se combinan.
 
-        Cuando la solicitud termina (completada, cancelada) el chat queda de solo lectura
-        (`can_send: false`). No marca mensajes como leídos: eso se hace con `POST .../chat/read`.
+        Al completarse, el chat sigue abierto 48 horas para dudas del trabajo o del pago (API-72);
+        después, o si se cancela, queda de solo lectura (`can_send: false`). No marca mensajes como leídos: eso se hace con `POST .../chat/read`.
       x-estado: implementado
       x-ticket: API-35
       security:
@@ -4472,7 +4508,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: El chat no está disponible (`CHAT_NOT_AVAILABLE`) o la solicitud terminó (`CHAT_CLOSED`).
+          description: El chat no está disponible (`CHAT_NOT_AVAILABLE`) o ya se cerró, porque la solicitud se canceló o terminó hace más de 48 horas (`CHAT_CLOSED`).
           content:
             application/json:
               schema:
@@ -5924,7 +5960,6 @@ paths:
               required:
                 - starts_at
                 - ends_at
-                - reason
               properties:
                 employee_id:
                   type: string
@@ -5937,10 +5972,16 @@ paths:
                 reason:
                   type: string
                   enum: [vacaciones, personal, ocupado]
+                  description: Obligatorio si no viene `note`; con `note` y sin `reason` se guarda `personal`.
+                note:
+                  type: string
+                  maxLength: 80
+                  nullable: true
+                  description: API-67. Motivo que escribe el técnico; con él, `reason` es opcional.
             example:
               starts_at: '2026-12-01T16:00:00Z'
               ends_at: '2026-12-01T18:00:00Z'
-              reason: personal
+              note: Comida
       responses:
         '201':
           description: Bloqueo creado.
@@ -5998,6 +6039,11 @@ paths:
                 reason:
                   type: string
                   enum: [vacaciones, personal, ocupado]
+                note:
+                  type: string
+                  maxLength: 80
+                  nullable: true
+                  description: API-67. Motivo que escribe el técnico; `null` o vacío lo borra.
       responses:
         '200':
           description: Bloqueo actualizado.
@@ -6666,6 +6712,10 @@ components:
         reason:
           type: string
           enum: [vacaciones, personal, ocupado]
+        note:
+          type: string
+          nullable: true
+          description: API-67. Lo que escribió el técnico; si es null se muestra `reason`.
         created_at:
           type: string
           format: date-time
@@ -8463,6 +8513,7 @@ components:
           type: integer
         total_jobs:
           type: integer
+          description: Servicios completados por la sucursal (API-65).
         accepting_request:
           type: boolean
         location:
@@ -10539,6 +10590,7 @@ components:
           type: boolean
         can_chat:
           type: boolean
+          description: Con técnico asignado, hasta 48 horas después de terminar (API-72).
 
     ActiveClientService:
       type: object

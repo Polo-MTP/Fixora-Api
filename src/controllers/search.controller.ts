@@ -20,6 +20,7 @@ export class SearchController {
         available_now,
         min_rating,
         max_price,
+        q,
         page,
         limit,
       } = req.query;
@@ -33,6 +34,7 @@ export class SearchController {
         available_now: available_now === 'true',
         min_rating: min_rating !== undefined ? Number(min_rating) : undefined,
         max_price: max_price !== undefined ? Number(max_price) : undefined,
+        q: typeof q === 'string' ? q : undefined,
         page: page !== undefined ? Number(page) : undefined,
         limit: limit !== undefined ? Number(limit) : undefined,
       });

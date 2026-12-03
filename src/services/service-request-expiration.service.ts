@@ -8,6 +8,7 @@ import {
 import { eventBus } from '../events/event-bus.ts';
 import { ServiceRequestStatusChangedEvent } from '../events/events/domain-events.ts';
 import { redisKeys } from '../utils/redis-keys.ts';
+import { rejectedBeforeExpiring } from './service-request-expiration.rules.ts';
 import { timerService } from './timer.service.ts';
 
 const POLL_INTERVAL_MS = 1_000;
@@ -111,6 +112,7 @@ export class ServiceRequestExpirationService {
           clientId: service_requests.client_id,
           branchId: service_requests.branch_id,
           employeeId: service_requests.employee_id,
+          isEmergency: service_requests.is_emergency,
           status: service_requests.status,
           expiresAt: service_requests.expires_at,
         })
@@ -142,11 +144,21 @@ export class ServiceRequestExpirationService {
 
       if (!updated) return null;
 
-      await tx
+      const unanswered = await tx
         .update(request_dispatches)
         .set({ response: 'expiro', responded_at: now })
         .where(
           and(eq(request_dispatches.request_id, requestId), isNull(request_dispatches.response)),
+        )
+        .returning({ id: request_dispatches.UniqueID });
+      const rejected = await tx
+        .select({ id: request_dispatches.UniqueID })
+        .from(request_dispatches)
+        .where(
+          and(
+            eq(request_dispatches.request_id, requestId),
+            eq(request_dispatches.response, 'rechazo'),
+          ),
         );
 
       await tx.insert(service_request_events).values({
@@ -161,6 +173,11 @@ export class ServiceRequestExpirationService {
         clientId: request.clientId,
         branchId: request.branchId,
         employeeId: request.employeeId,
+        rejectedByProvider: rejectedBeforeExpiring({
+          isEmergency: request.isEmergency,
+          unanswered: unanswered.length,
+          rejected: rejected.length,
+        }),
       };
     });
 
@@ -181,6 +198,7 @@ export class ServiceRequestExpirationService {
           employeeId: eventPayload.employeeId?.toString() ?? null,
           branchId: eventPayload.branchId?.toString() ?? null,
           historyPersisted: true,
+          rejectedByProvider: eventPayload.rejectedByProvider,
         }),
       );
     }

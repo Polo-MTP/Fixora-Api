@@ -90,3 +90,15 @@ export function serializePayment(row: typeof service_payments.$inferSelect) {
     paid_at: row.paid_at,
   };
 }
+
+/**
+ * API-69: una página de una lista ya calculada (los adeudos se calculan con todos los pagos para
+ * sacar el total). Sin page ni limit regresa todo, como antes.
+ */
+export function pageOf<T>(items: T[], page: number, limit: number) {
+  const totalPages = Math.ceil(items.length / limit);
+  return {
+    items: items.slice((page - 1) * limit, page * limit),
+    pagination: { page, limit, total: items.length, total_pages: totalPages },
+  };
+}

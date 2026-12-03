@@ -31,3 +31,16 @@ export function dbStatusesFor(statuses: readonly string[]): string[] {
   }
   return [...result];
 }
+
+/**
+ * API-70: filtro `scheduled` del listado. `true` deja solo las citas (con fecha agendada) y
+ * `false` solo las inmediatas; sin él, todas. La app lo usa para contar las citas por aprobar.
+ */
+export function parseScheduledFilter(
+  value: unknown,
+): { ok: true; scheduled: boolean | undefined } | { ok: false; message: string } {
+  if (value === undefined || value === '') return { ok: true, scheduled: undefined };
+  if (value === 'true') return { ok: true, scheduled: true };
+  if (value === 'false') return { ok: true, scheduled: false };
+  return { ok: false, message: 'El parámetro scheduled debe ser true o false.' };
+}

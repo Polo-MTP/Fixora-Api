@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  canAddEmployees,
+  checkBusinessAllowsEmployees,
   checkCanCreate,
   checkCanDeactivate,
   checkCanMove,
@@ -82,5 +84,12 @@ describe('API-59: cambio de sucursal', () => {
     assert.equal(parseTargetBranchId({ branch_id: '0' }), null);
     assert.equal(parseTargetBranchId({}), null);
     assert.equal(parseTargetBranchId(null), null);
+  });
+
+  it('API-64: el proveedor independiente no da de alta empleados', () => {
+    assert.equal(canAddEmployees('independiente'), false);
+    assert.equal(checkBusinessAllowsEmployees('independiente')?.code, 'INDEPENDENT_NO_EMPLOYEES');
+    assert.equal(canAddEmployees('empresa'), true);
+    assert.equal(checkBusinessAllowsEmployees('empresa'), null);
   });
 });

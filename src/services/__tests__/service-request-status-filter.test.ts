@@ -1,6 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { dbStatusesFor, parseStatusFilter } from '../../utils/service-request-status-filter.ts';
+import {
+  dbStatusesFor,
+  parseScheduledFilter,
+  parseStatusFilter,
+} from '../../utils/service-request-status-filter.ts';
 
 const ALLOWED = ['pendiente', 'aceptada', 'en_camino', 'completada', 'cancelada'] as const;
 
@@ -34,5 +38,12 @@ describe('filtro de estados del listado (API-60)', () => {
       'en_curso',
     ]);
     assert.deepEqual(dbStatusesFor(['completada']), ['completada']);
+  });
+
+  it('API-70: scheduled deja solo las citas o solo las inmediatas', () => {
+    assert.deepEqual(parseScheduledFilter(undefined), { ok: true, scheduled: undefined });
+    assert.deepEqual(parseScheduledFilter('true'), { ok: true, scheduled: true });
+    assert.deepEqual(parseScheduledFilter('false'), { ok: true, scheduled: false });
+    assert.equal(parseScheduledFilter('si').ok, false);
   });
 });

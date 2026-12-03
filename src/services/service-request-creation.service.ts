@@ -25,7 +25,9 @@ import { eventBus } from '../events/event-bus.ts';
 import { ServiceRequestStatusChangedEvent } from '../events/events/domain-events.ts';
 import { storageService } from './storage.service.ts';
 import { timerService } from './timer.service.ts';
+import { assertNoActiveImmediate } from './active-request.rules.ts';
 import { assertClientNotRestricted } from './sanction.service.ts';
+import { checkBranchSchedule } from './technician-availability.service.ts';
 import { getServiceRequest } from './service-request-status.service.ts';
 
 const SLOT_INTERVAL_MINUTES = 30;
@@ -536,6 +538,8 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
   const scheduledAt = input.scheduled_at ? new Date(input.scheduled_at) : null;
   if (scheduledAt && scheduledAt.getTime() <= Date.now())
     throw new BadRequestError('scheduled_at debe ser una fecha futura.', 'VALIDATION_ERROR');
+  // API-71: «lo antes posible» solo si no tiene ya una inmediata en marcha; las citas sí.
+  if (!scheduledAt) await assertNoActiveImmediate(clientId);
   if (scheduledAt) {
     const [scheduledBranch] = await db
       .select({ timezone: branches.timezone, accepting: branches.accepting_request })
@@ -572,6 +576,24 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
           'La sucursal no acepta solicitudes actualmente.',
           'BRANCH_NOT_AVAILABLE',
         );
+
+      // API-63: «lo antes posible» solo dentro del horario; fuera de él se agenda una cita.
+      if (!scheduledAt) {
+        const schedules = await tx
+          .select({
+            day_of_week: branch_schedules.day_of_week,
+            open_time: branch_schedules.open_time,
+            close_time: branch_schedules.close_time,
+            active: branch_schedules.active,
+          })
+          .from(branch_schedules)
+          .where(eq(branch_schedules.branch_id, branchId));
+        if (!checkBranchSchedule(branch, schedules).isOpen)
+          throw new ConflictError(
+            'La sucursal está cerrada en este momento. Agenda una cita en su horario.',
+            'OUTSIDE_BRANCH_SCHEDULE',
+          );
+      }
 
       const [priceRow] = await tx
         .select({

@@ -19,6 +19,8 @@ import { redisKeys } from '../utils/redis-keys.ts';
 import { assignedBranchIds, ownedBranchIds } from './provider-scope.ts';
 import {
   OPEN_SERVICE_STATUSES,
+  canAddEmployees,
+  checkBusinessAllowsEmployees,
   checkCanCreate,
   checkCanDeactivate,
   checkCanMove,
@@ -207,6 +209,18 @@ async function isBranchOwnedBySupplier(branchId: bigint, userId: bigint): Promis
   return Boolean(ownership);
 }
 
+/** Tipo del proveedor dueño de la sucursal: independiente o empresa (API-64). */
+async function supplierTypeOf(branchId: bigint): Promise<string | null> {
+  const [row] = await db
+    .select({ type: suppliers.supplier_type })
+    .from(branches)
+    .innerJoin(business_supplier, eq(branches.business_id, business_supplier.business_id))
+    .innerJoin(suppliers, eq(business_supplier.supplier_id, suppliers.UniqueID))
+    .where(and(eq(branches.UniqueID, branchId), eq(business_supplier.active, true)))
+    .limit(1);
+  return row?.type ?? null;
+}
+
 async function isManagerOfBranch(branchId: bigint, userId: bigint): Promise<boolean> {
   const [assignment] = await db
     .select({ employeeId: employees.UniqueID })
@@ -325,6 +339,7 @@ export async function createBranchEmployee(
 
   const data = validateEmployeeInput(input);
   throwIfViolated(checkCanCreate(actor, data.role));
+  throwIfViolated(checkBusinessAllowsEmployees(await supplierTypeOf(branchId)));
 
   const [existingUser] = await db
     .select({ id: users.UniqueID })
@@ -581,5 +596,12 @@ export async function listMyBranches(actorId: bigint, actorRole: string) {
     .from(branches)
     .where(inArray(branches.UniqueID, ids))
     .orderBy(branches.UniqueID);
-  return rows.map((row) => ({ id: row.id.toString(), name: row.name }));
+  return Promise.all(
+    rows.map(async (row) => ({
+      id: row.id.toString(),
+      name: row.name,
+      // API-64: la app oculta «Dar de alta» donde la API lo rechazaría.
+      can_add_employees: canAddEmployees(await supplierTypeOf(row.id)),
+    })),
+  );
 }
