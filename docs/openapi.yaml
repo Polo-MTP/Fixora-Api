@@ -2815,6 +2815,14 @@ paths:
           schema:
             type: number
             exclusiveMinimum: 0
+        - in: query
+          name: q
+          description: >-
+            API-68. Parte del nombre del negocio o de la sucursal, sin importar acentos ni mayúsculas;
+            cada palabra debe aparecer. Con q el radio es de al menos 50 km.
+          schema:
+            type: string
+            maxLength: 100
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
       responses:
