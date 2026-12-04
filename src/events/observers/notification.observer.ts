@@ -11,6 +11,7 @@ import {
   type PaymentRegisteredPayload,
   type PaymentRespondedPayload,
   type DebtReminderPayload,
+  type AppointmentReminderPayload,
   type ReportStatusChangedPayload,
   type SupplierVerificationPayload,
   type SupplierApplicationResolvedPayload,
@@ -34,7 +35,7 @@ import { fcmService } from '../../services/fcm.service.ts';
 import { busyEmployeeIds } from '../../services/technician-busy.rules.ts';
 import { hasActiveConnection } from '../../realtime/websocket.server.ts';
 import { formatSanctionDate, notifiesUser } from '../../utils/sanction-validation.ts';
-import { formatAppointmentWindow } from '../../utils/timezone.ts';
+import { formatAppointmentWindow, utcToLocal } from '../../utils/timezone.ts';
 
 export interface NotificationRecord {
   userId: string;
@@ -65,6 +66,8 @@ export type PresenceChecker = (userId: string) => Promise<boolean> | boolean;
 
 const MAX_RETAINED_RECORDS = 500;
 
+/** Recordatorio una hora antes de la cita (API-78). */
+export const APPOINTMENT_REMINDER_TYPE = 'recordatorio_cita';
 /** Aviso de cita nueva al técnico (API-76). */
 export const NEW_APPOINTMENT_TYPE = 'nueva_cita';
 /** Canal de Android para las citas: suena una vez y no vibra. */
@@ -248,6 +251,10 @@ export class NotificationObserver implements Observer<DomainEvent> {
         await this.handlePaymentResponded(event.payload as PaymentRespondedPayload);
         break;
 
+      case DOMAIN_EVENTS.APPOINTMENT_REMINDER:
+        await this.handleAppointmentReminder(event.payload as AppointmentReminderPayload);
+        break;
+
       case DOMAIN_EVENTS.DEBT_REMINDER:
         await this.handleDebtReminder(event.payload as DebtReminderPayload);
         break;
@@ -416,6 +423,37 @@ export class NotificationObserver implements Observer<DomainEvent> {
         }),
       ),
     );
+  }
+
+  /**
+   * API-78: una hora antes de la cita se le recuerda al cliente y al técnico. Al técnico, además,
+   * que ya puede empezar el traslado (API-77).
+   */
+  private async handleAppointmentReminder(payload: AppointmentReminderPayload): Promise<void> {
+    const time = utcToLocal(new Date(payload.startsAt), payload.timezone).time;
+    const withBusiness = payload.businessName ? ` con ${payload.businessName}` : '';
+    const common = {
+      type: APPOINTMENT_REMINDER_TYPE,
+      entityType: 'service_request',
+      entityId: payload.requestId,
+      channelId: APPOINTMENTS_CHANNEL_ID,
+    };
+
+    await this.dispatch({
+      ...common,
+      userId: payload.clientId,
+      title: 'Tu cita es pronto',
+      message: `Tu cita de ${payload.categoryName}${withBusiness} empieza a las ${time}. Te avisaremos cuando el técnico vaya en camino.`,
+    });
+
+    if (payload.technicianUserId) {
+      await this.dispatch({
+        ...common,
+        userId: payload.technicianUserId,
+        title: 'Tienes una cita pronto',
+        message: `Tu cita de ${payload.categoryName} empieza a las ${time}. Ya puedes iniciar el traslado.`,
+      });
+    }
   }
 
   private async handleServiceRequestRejected(

@@ -428,6 +428,8 @@ export const service_requests = pgTable(
     created_at: timestamp('created_at').notNull().defaultNow(),
     scheduled_at: timestamp('scheduled_at'),
     scheduled_end: timestamp('scheduled_end'),
+    // API-78: cuándo se mandó el recordatorio de la cita; null mientras no se manda.
+    reminder_sent_at: timestamp('reminder_sent_at'),
     completed_at: timestamp('completed_at'),
     total_amount: numeric('total_amount', { precision: 12, scale: 2 }),
     client_uuid: varchar('client_uuid', { length: 100 }),
