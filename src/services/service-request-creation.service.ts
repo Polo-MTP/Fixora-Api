@@ -28,6 +28,7 @@ import { timerService } from './timer.service.ts';
 import { assertNoActiveImmediate } from './active-request.rules.ts';
 import { assertClientNotRestricted } from './sanction.service.ts';
 import { checkBranchSchedule } from './technician-availability.service.ts';
+import { isBranchBusy } from './technician-busy.rules.ts';
 import { getServiceRequest } from './service-request-status.service.ts';
 
 const SLOT_INTERVAL_MINUTES = 30;
@@ -593,12 +594,19 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
             'La sucursal está cerrada en este momento. Agenda una cita en su horario.',
             'OUTSIDE_BRANCH_SCHEDULE',
           );
+        // API-75: con todos sus técnicos atendiendo otro servicio, solo se puede agendar.
+        if (await isBranchBusy(branchId))
+          throw new ConflictError(
+            'El negocio está atendiendo otro servicio en este momento. Agenda una cita para más tarde.',
+            'BRANCH_BUSY',
+          );
       }
 
       const [priceRow] = await tx
         .select({
           price: branches_categories.base_price,
           duration: branches_categories.duration_minutes,
+          categoryName: categories.name,
         })
         .from(branches_categories)
         .innerJoin(categories, eq(branches_categories.category_id, categories.UniqueID))
@@ -723,7 +731,19 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
         to_status: 'pendiente',
         changed_by: clientId,
       });
-      return { id: requestId, employeeId };
+      return {
+        id: requestId,
+        employeeId,
+        appointment:
+          scheduledAt && scheduledEnd
+            ? {
+                startsAt: scheduledAt.toISOString(),
+                endsAt: scheduledEnd.toISOString(),
+                categoryName: priceRow.categoryName,
+                timezone: branch.timezone,
+              }
+            : undefined,
+      };
     });
 
     if (!scheduledAt) {
@@ -745,6 +765,8 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
         employeeId: createdId.employeeId?.toString() ?? null,
         branchId: branchId.toString(),
         historyPersisted: true,
+        scheduled: Boolean(scheduledAt),
+        ...(createdId.appointment ? { appointment: createdId.appointment } : {}),
       }),
     );
     return await getServiceRequest(createdId.id, actor);

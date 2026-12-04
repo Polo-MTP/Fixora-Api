@@ -26,6 +26,7 @@ describe('API-21: Ficha Pública del Proveedor', () => {
         reviews_count: 12,
         total_jobs: 35,
         accepting_request: true,
+        busy_now: false,
         location: {
           colony: 'Del Valle',
           municipality: 'Benito Juárez',
@@ -141,6 +142,7 @@ describe('API-21: Ficha Pública del Proveedor', () => {
         reviews_count: 0,
         total_jobs: 0,
         accepting_request: true,
+        busy_now: false,
         location: {
           colony: 'Roma Norte',
           municipality: 'Cuauhtémoc',

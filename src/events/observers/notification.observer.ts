@@ -11,6 +11,7 @@ import {
   type PaymentRegisteredPayload,
   type PaymentRespondedPayload,
   type DebtReminderPayload,
+  type AppointmentReminderPayload,
   type ReportStatusChangedPayload,
   type SupplierVerificationPayload,
   type SupplierApplicationResolvedPayload,
@@ -31,8 +32,10 @@ import {
   users,
 } from '../../database/schema/tables.ts';
 import { fcmService } from '../../services/fcm.service.ts';
+import { busyEmployeeIds } from '../../services/technician-busy.rules.ts';
 import { hasActiveConnection } from '../../realtime/websocket.server.ts';
 import { formatSanctionDate, notifiesUser } from '../../utils/sanction-validation.ts';
+import { formatAppointmentWindow, utcToLocal } from '../../utils/timezone.ts';
 
 export interface NotificationRecord {
   userId: string;
@@ -43,12 +46,16 @@ export interface NotificationRecord {
   entityId?: string;
   /** Aviso de solicitud entrante al técnico: se manda como alarma (API-28). */
   alarm?: boolean;
+  /** Canal de Android del aviso normal; sin él, el general (API-76). */
+  channelId?: string;
 }
 
 /** Quién del lado del proveedor recibe una solicitud nueva: el técnico asignado o la sucursal. */
 export type ProviderRecipientProvider = (target: {
   employeeId: string | null;
   branchId: string;
+  /** Solicitud inmediata: no le suena a quien está atendiendo otro servicio (API-75). */
+  skipBusy?: boolean;
 }) => Promise<string[]>;
 
 export type NotificationPersister = (record: NotificationRecord) => Promise<void>;
@@ -58,6 +65,13 @@ export type AdministratorRecipientProvider = () => Promise<string[]>;
 export type PresenceChecker = (userId: string) => Promise<boolean> | boolean;
 
 const MAX_RETAINED_RECORDS = 500;
+
+/** Recordatorio una hora antes de la cita (API-78). */
+export const APPOINTMENT_REMINDER_TYPE = 'recordatorio_cita';
+/** Aviso de cita nueva al técnico (API-76). */
+export const NEW_APPOINTMENT_TYPE = 'nueva_cita';
+/** Canal de Android para las citas: suena una vez y no vibra. */
+export const APPOINTMENTS_CHANNEL_ID = 'citas';
 
 export class NotificationObserver implements Observer<DomainEvent> {
   public readonly name = 'NotificationObserver';
@@ -120,6 +134,7 @@ export class NotificationObserver implements Observer<DomainEvent> {
       title: record.title,
       body: record.message,
       data,
+      ...(record.channelId ? { channelId: record.channelId } : {}),
     });
   }
 
@@ -130,6 +145,7 @@ export class NotificationObserver implements Observer<DomainEvent> {
   private async defaultProviderRecipientProvider(target: {
     employeeId: string | null;
     branchId: string;
+    skipBusy?: boolean;
   }): Promise<string[]> {
     if (target.employeeId) {
       const [employee] = await db
@@ -144,7 +160,7 @@ export class NotificationObserver implements Observer<DomainEvent> {
     const branchId = BigInt(target.branchId);
 
     const staff = await db
-      .select({ userId: employees.user_id })
+      .select({ id: employees.UniqueID, userId: employees.user_id })
       .from(employees)
       .where(and(eq(employees.branch_id, branchId), eq(employees.active, true)));
 
@@ -161,7 +177,14 @@ export class NotificationObserver implements Observer<DomainEvent> {
         ),
       );
 
-    return Array.from(new Set([...staff, ...owners].map((row) => row.userId.toString())));
+    const recipients = new Set([...staff, ...owners].map((row) => row.userId.toString()));
+    if (target.skipBusy) {
+      const busy = await busyEmployeeIds(staff.map((member) => member.id));
+      for (const member of staff) {
+        if (busy.has(member.id.toString())) recipients.delete(member.userId.toString());
+      }
+    }
+    return Array.from(recipients);
   }
 
   private async defaultAdministratorRecipientProvider(): Promise<string[]> {
@@ -228,6 +251,10 @@ export class NotificationObserver implements Observer<DomainEvent> {
         await this.handlePaymentResponded(event.payload as PaymentRespondedPayload);
         break;
 
+      case DOMAIN_EVENTS.APPOINTMENT_REMINDER:
+        await this.handleAppointmentReminder(event.payload as AppointmentReminderPayload);
+        break;
+
       case DOMAIN_EVENTS.DEBT_REMINDER:
         await this.handleDebtReminder(event.payload as DebtReminderPayload);
         break;
@@ -281,7 +308,21 @@ export class NotificationObserver implements Observer<DomainEvent> {
     // La de emergencia avisa en el despacho.
     if (fromStatus === null) {
       if (toStatus === 'pendiente' && payload.branchId) {
-        await this.notifyIncomingRequest(requestId, payload.employeeId ?? null, payload.branchId);
+        if (payload.appointment) {
+          await this.notifyNewAppointment(
+            requestId,
+            payload.employeeId ?? null,
+            payload.branchId,
+            payload.appointment,
+          );
+        } else {
+          await this.notifyIncomingRequest(
+            requestId,
+            payload.employeeId ?? null,
+            payload.branchId,
+            !payload.scheduled,
+          );
+        }
       }
 
       return;
@@ -329,10 +370,12 @@ export class NotificationObserver implements Observer<DomainEvent> {
     requestId: string,
     employeeId: string | null,
     branchId: string,
+    immediate: boolean,
   ): Promise<void> {
     const recipients = await this.providerRecipientProvider({
       employeeId,
       branchId,
+      ...(immediate ? { skipBusy: true } : {}),
     });
 
     await Promise.all(
@@ -348,6 +391,69 @@ export class NotificationObserver implements Observer<DomainEvent> {
         }),
       ),
     );
+  }
+
+  /**
+   * API-76: una cita no es urgente; llega como aviso normal (sin alarma ni pantalla completa), en el
+   * canal de citas, con el servicio, el día y la hora para saber de cuál se trata.
+   */
+  private async notifyNewAppointment(
+    requestId: string,
+    employeeId: string | null,
+    branchId: string,
+    appointment: NonNullable<ServiceRequestStatusChangedPayload['appointment']>,
+  ): Promise<void> {
+    const recipients = await this.providerRecipientProvider({ employeeId, branchId });
+    const when = formatAppointmentWindow(
+      new Date(appointment.startsAt),
+      new Date(appointment.endsAt),
+      appointment.timezone,
+    );
+
+    await Promise.all(
+      recipients.map((userId) =>
+        this.dispatch({
+          userId,
+          type: NEW_APPOINTMENT_TYPE,
+          title: 'Nueva cita por aprobar',
+          message: `Te pidieron una cita de ${appointment.categoryName} para el ${when}. Apruébala o recházala.`,
+          entityType: 'service_request',
+          entityId: requestId,
+          channelId: APPOINTMENTS_CHANNEL_ID,
+        }),
+      ),
+    );
+  }
+
+  /**
+   * API-78: una hora antes de la cita se le recuerda al cliente y al técnico. Al técnico, además,
+   * que ya puede empezar el traslado (API-77).
+   */
+  private async handleAppointmentReminder(payload: AppointmentReminderPayload): Promise<void> {
+    const time = utcToLocal(new Date(payload.startsAt), payload.timezone).time;
+    const withBusiness = payload.businessName ? ` con ${payload.businessName}` : '';
+    const common = {
+      type: APPOINTMENT_REMINDER_TYPE,
+      entityType: 'service_request',
+      entityId: payload.requestId,
+      channelId: APPOINTMENTS_CHANNEL_ID,
+    };
+
+    await this.dispatch({
+      ...common,
+      userId: payload.clientId,
+      title: 'Tu cita es pronto',
+      message: `Tu cita de ${payload.categoryName}${withBusiness} empieza a las ${time}. Te avisaremos cuando el técnico vaya en camino.`,
+    });
+
+    if (payload.technicianUserId) {
+      await this.dispatch({
+        ...common,
+        userId: payload.technicianUserId,
+        title: 'Tienes una cita pronto',
+        message: `Tu cita de ${payload.categoryName} empieza a las ${time}. Ya puedes iniciar el traslado.`,
+      });
+    }
   }
 
   private async handleServiceRequestRejected(
