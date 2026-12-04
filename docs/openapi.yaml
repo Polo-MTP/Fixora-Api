@@ -4754,6 +4754,14 @@ paths:
             type: string
           description: Uno o varios estados separados por coma, por ejemplo `completada` o `cancelada,expirada`. `en_camino` incluye los registros antiguos en curso.
         - in: query
+          name: scheduled
+          schema:
+            type: string
+            enum: ['true', 'false']
+          description: |
+            API-79: `true` deja solo las citas («Mis citas»), ordenadas con las que vienen primero (la más
+            próxima arriba) y después las que ya pasaron (la más reciente arriba). `false` deja solo las inmediatas.
+        - in: query
           name: page
           schema:
             type: integer

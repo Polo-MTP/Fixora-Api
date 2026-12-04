@@ -1,4 +1,5 @@
 import { BadRequestError } from '../errors/app-error.ts';
+import { parseScheduledFilter } from './service-request-status-filter.ts';
 
 /** Estados que ve la app (los mismos de GET /api/service-requests). */
 export const HISTORY_STATUSES = [
@@ -30,6 +31,8 @@ export interface HistoryQuery {
   limit: number;
   /** Estados públicos pedidos; null = todos. */
   status: HistoryStatus[] | null;
+  /** API-79: true = solo citas («Mis citas»), false = solo inmediatas; null = todas. */
+  scheduled: boolean | null;
 }
 
 /** Valida los filtros de GET /api/me/services. `status` admite varios separados por coma. */
@@ -72,7 +75,10 @@ export function parseHistoryQuery(query: Record<string, unknown>): HistoryQuery 
     status = parts as HistoryStatus[];
   }
 
-  return { page, limit, status };
+  const scheduledFilter = parseScheduledFilter(query.scheduled);
+  if (!scheduledFilter.ok) throw new BadRequestError(scheduledFilter.message, 'VALIDATION_ERROR');
+
+  return { page, limit, status, scheduled: scheduledFilter.scheduled ?? null };
 }
 
 /** Estados de la base de datos que corresponden a los estados públicos pedidos. */
