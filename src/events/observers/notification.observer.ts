@@ -34,6 +34,7 @@ import { fcmService } from '../../services/fcm.service.ts';
 import { busyEmployeeIds } from '../../services/technician-busy.rules.ts';
 import { hasActiveConnection } from '../../realtime/websocket.server.ts';
 import { formatSanctionDate, notifiesUser } from '../../utils/sanction-validation.ts';
+import { formatAppointmentWindow } from '../../utils/timezone.ts';
 
 export interface NotificationRecord {
   userId: string;
@@ -44,6 +45,8 @@ export interface NotificationRecord {
   entityId?: string;
   /** Aviso de solicitud entrante al técnico: se manda como alarma (API-28). */
   alarm?: boolean;
+  /** Canal de Android del aviso normal; sin él, el general (API-76). */
+  channelId?: string;
 }
 
 /** Quién del lado del proveedor recibe una solicitud nueva: el técnico asignado o la sucursal. */
@@ -61,6 +64,11 @@ export type AdministratorRecipientProvider = () => Promise<string[]>;
 export type PresenceChecker = (userId: string) => Promise<boolean> | boolean;
 
 const MAX_RETAINED_RECORDS = 500;
+
+/** Aviso de cita nueva al técnico (API-76). */
+export const NEW_APPOINTMENT_TYPE = 'nueva_cita';
+/** Canal de Android para las citas: suena una vez y no vibra. */
+export const APPOINTMENTS_CHANNEL_ID = 'citas';
 
 export class NotificationObserver implements Observer<DomainEvent> {
   public readonly name = 'NotificationObserver';
@@ -123,6 +131,7 @@ export class NotificationObserver implements Observer<DomainEvent> {
       title: record.title,
       body: record.message,
       data,
+      ...(record.channelId ? { channelId: record.channelId } : {}),
     });
   }
 
@@ -292,12 +301,21 @@ export class NotificationObserver implements Observer<DomainEvent> {
     // La de emergencia avisa en el despacho.
     if (fromStatus === null) {
       if (toStatus === 'pendiente' && payload.branchId) {
-        await this.notifyIncomingRequest(
-          requestId,
-          payload.employeeId ?? null,
-          payload.branchId,
-          !payload.scheduled,
-        );
+        if (payload.appointment) {
+          await this.notifyNewAppointment(
+            requestId,
+            payload.employeeId ?? null,
+            payload.branchId,
+            payload.appointment,
+          );
+        } else {
+          await this.notifyIncomingRequest(
+            requestId,
+            payload.employeeId ?? null,
+            payload.branchId,
+            !payload.scheduled,
+          );
+        }
       }
 
       return;
@@ -363,6 +381,38 @@ export class NotificationObserver implements Observer<DomainEvent> {
           entityType: 'service_request',
           entityId: requestId,
           alarm: true,
+        }),
+      ),
+    );
+  }
+
+  /**
+   * API-76: una cita no es urgente; llega como aviso normal (sin alarma ni pantalla completa), en el
+   * canal de citas, con el servicio, el día y la hora para saber de cuál se trata.
+   */
+  private async notifyNewAppointment(
+    requestId: string,
+    employeeId: string | null,
+    branchId: string,
+    appointment: NonNullable<ServiceRequestStatusChangedPayload['appointment']>,
+  ): Promise<void> {
+    const recipients = await this.providerRecipientProvider({ employeeId, branchId });
+    const when = formatAppointmentWindow(
+      new Date(appointment.startsAt),
+      new Date(appointment.endsAt),
+      appointment.timezone,
+    );
+
+    await Promise.all(
+      recipients.map((userId) =>
+        this.dispatch({
+          userId,
+          type: NEW_APPOINTMENT_TYPE,
+          title: 'Nueva cita por aprobar',
+          message: `Te pidieron una cita de ${appointment.categoryName} para el ${when}. Apruébala o recházala.`,
+          entityType: 'service_request',
+          entityId: requestId,
+          channelId: APPOINTMENTS_CHANNEL_ID,
         }),
       ),
     );

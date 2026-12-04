@@ -92,6 +92,7 @@ export class FcmService {
         imageUrl: payload.imageUrl,
       },
       data: payload.data ?? {},
+      ...(payload.channelId ? { android: { notification: { channelId: payload.channelId } } } : {}),
     };
 
     return this.sendMulticast(message);

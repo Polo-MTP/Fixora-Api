@@ -9103,6 +9103,12 @@ components:
             - string
             - 'null'
           format: date-time
+        scheduled_end:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Fin de la cita según la duración del servicio; `null` si no es cita (API-76).
         accepted_at:
           type:
             - string

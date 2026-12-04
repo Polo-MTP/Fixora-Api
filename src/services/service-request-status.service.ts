@@ -541,6 +541,8 @@ export async function serializeServiceRequestForResponse(requestId: bigint, view
     created_at: request.created_at,
     expires_at: request.expires_at,
     scheduled_at: request.scheduled_at,
+    /** Fin de la cita según la duración del servicio (API-76). */
+    scheduled_end: request.scheduled_end,
     accepted_at: request.accepted_at,
     arrived_at: request.arrived_at,
     completed_at: request.completed_at,

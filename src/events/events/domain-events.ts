@@ -65,6 +65,13 @@ export interface ServiceRequestStatusChangedPayload {
   rejectedByProvider?: boolean;
   /** API-75: la solicitud nueva es una cita (trae scheduled_at). */
   scheduled?: boolean;
+  /** API-76: datos de la cita nueva para el aviso al técnico. */
+  appointment?: {
+    startsAt: string;
+    endsAt: string;
+    categoryName: string;
+    timezone: string;
+  };
 }
 
 export class ServiceRequestStatusChangedEvent extends BaseDomainEvent<ServiceRequestStatusChangedPayload> {

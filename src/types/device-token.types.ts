@@ -10,6 +10,8 @@ export interface PushNotificationPayload {
   body: string;
   data?: Record<string, string>;
   imageUrl?: string;
+  /** Canal de Android; sin él se usa el general (por ejemplo `citas`, sin vibración, API-76). */
+  channelId?: string;
 }
 
 export interface AlarmNotificationPayload {

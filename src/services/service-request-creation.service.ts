@@ -606,6 +606,7 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
         .select({
           price: branches_categories.base_price,
           duration: branches_categories.duration_minutes,
+          categoryName: categories.name,
         })
         .from(branches_categories)
         .innerJoin(categories, eq(branches_categories.category_id, categories.UniqueID))
@@ -730,7 +731,19 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
         to_status: 'pendiente',
         changed_by: clientId,
       });
-      return { id: requestId, employeeId };
+      return {
+        id: requestId,
+        employeeId,
+        appointment:
+          scheduledAt && scheduledEnd
+            ? {
+                startsAt: scheduledAt.toISOString(),
+                endsAt: scheduledEnd.toISOString(),
+                categoryName: priceRow.categoryName,
+                timezone: branch.timezone,
+              }
+            : undefined,
+      };
     });
 
     if (!scheduledAt) {
@@ -753,6 +766,7 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
         branchId: branchId.toString(),
         historyPersisted: true,
         scheduled: Boolean(scheduledAt),
+        ...(createdId.appointment ? { appointment: createdId.appointment } : {}),
       }),
     );
     return await getServiceRequest(createdId.id, actor);
