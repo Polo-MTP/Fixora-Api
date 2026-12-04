@@ -74,6 +74,8 @@ export function setupDomainEventObservers(
 
   // API-74: aviso silencioso para quitar la alarma a los técnicos que ya no pueden responder.
   bus.register(DOMAIN_EVENTS.SERVICE_REQUEST_STATUS_CHANGED, alarmWithdrawalObserver);
+  // API-78: recordatorio de cita al cliente y al técnico.
+  bus.register(DOMAIN_EVENTS.APPOINTMENT_REMINDER, notificationObserver);
 
   // El recordatorio de adeudo solo se le avisa al cliente.
   bus.register(DOMAIN_EVENTS.DEBT_REMINDER, notificationObserver);

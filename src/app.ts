@@ -44,6 +44,7 @@ import {
   securityHeaders,
 } from './middlewares/security.middleware.ts';
 import { debtReminderService } from './services/debt-reminder.service.ts';
+import { appointmentReminderService } from './services/appointment-reminder.service.ts';
 import { fieldCipher } from './utils/field-encryption.ts';
 import { encryptLegacyFiscalIds } from './services/fiscal-id.service.ts';
 
@@ -167,6 +168,7 @@ async function startServer() {
       console.error('No se pudo iniciar el worker de expiración:', error);
     });
     debtReminderService.start();
+    appointmentReminderService.start();
     void encryptLegacyFiscalIds()
       .then((done) => {
         if (done.suppliers || done.business) {
