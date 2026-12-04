@@ -37,6 +37,8 @@ import { trackingService } from './tracking.service.ts';
 import { displayName, partiesToShow, type VehicleView } from './active-service.rules.ts';
 import { isBranchVerified } from './supplier-verification.rules.ts';
 import { isValidServiceRequestTransition } from '../utils/service-request-transitions.ts';
+import { formatAppointmentStart, utcToLocal } from '../utils/timezone.ts';
+import { appointmentStartAvailableAt, canStartAppointment } from './appointment-start.rules.ts';
 import {
   dbStatusesFor,
   parseScheduledFilter,
@@ -543,6 +545,10 @@ export async function serializeServiceRequestForResponse(requestId: bigint, view
     scheduled_at: request.scheduled_at,
     /** Fin de la cita según la duración del servicio (API-76). */
     scheduled_end: request.scheduled_end,
+    /** Desde cuándo el técnico puede empezar la cita (una hora antes, API-77). */
+    start_available_at: request.scheduled_at
+      ? appointmentStartAvailableAt(request.scheduled_at)
+      : null,
     accepted_at: request.accepted_at,
     arrived_at: request.arrived_at,
     completed_at: request.completed_at,
@@ -733,6 +739,23 @@ export async function advanceServiceRequestStatus(
       throw new ConflictError(
         `No se permite cambiar el estado de ${currentStatus} a ${target}.`,
         'INVALID_STATUS_TRANSITION',
+      );
+    }
+
+    // API-77: una cita no se empieza hasta una hora antes de su hora.
+    if (target === 'en_camino' && !canStartAppointment(current.scheduled_at, now)) {
+      const [branch] = current.branch_id
+        ? await tx
+            .select({ timezone: branches.timezone })
+            .from(branches)
+            .where(eq(branches.UniqueID, current.branch_id))
+            .limit(1)
+        : [];
+      const timezone = branch?.timezone ?? 'America/Mexico_City';
+      const startsAt = current.scheduled_at!;
+      throw new ConflictError(
+        `Esta cita es el ${formatAppointmentStart(startsAt, timezone)}. Podrás empezarla desde las ${utcToLocal(appointmentStartAvailableAt(startsAt), timezone).time}.`,
+        'APPOINTMENT_TOO_EARLY',
       );
     }
 

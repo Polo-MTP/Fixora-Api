@@ -3403,7 +3403,9 @@ paths:
         '409':
           description: |
             La transición no está permitida desde el estado actual (`INVALID_STATUS_TRANSITION`),
-            o se intenta finalizar con un ajuste de precio sin responder (`PRICE_ADJUSTMENT_PENDING`).
+            se intenta finalizar con un ajuste de precio sin responder (`PRICE_ADJUSTMENT_PENDING`),
+            o se intenta empezar (`en_camino`) una cita antes de una hora previa a su `scheduled_at`
+            (`APPOINTMENT_TOO_EARLY`, API-77; el mensaje dice desde qué hora se puede).
           content:
             application/json:
               schema:
@@ -9109,6 +9111,12 @@ components:
             - 'null'
           format: date-time
           description: Fin de la cita según la duración del servicio; `null` si no es cita (API-76).
+        start_available_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Desde cuándo el técnico puede empezar la cita (una hora antes de `scheduled_at`); `null` si no es cita (API-77).
         accepted_at:
           type:
             - string
