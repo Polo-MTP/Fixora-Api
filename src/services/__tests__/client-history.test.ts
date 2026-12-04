@@ -23,7 +23,19 @@ const service = (status: string, created: string) => ({
 describe('historial de servicios del cliente (API-48)', () => {
   describe('parseHistoryQuery', () => {
     it('usa página 1 y 20 por página, sin filtro de estado', () => {
-      assert.deepEqual(parseHistoryQuery({}), { page: 1, limit: 20, status: null });
+      assert.deepEqual(parseHistoryQuery({}), {
+        page: 1,
+        limit: 20,
+        status: null,
+        scheduled: null,
+      });
+    });
+
+    it('filtra solo citas o solo inmediatas (API-79)', () => {
+      assert.equal(parseHistoryQuery({ scheduled: 'true' }).scheduled, true);
+      assert.equal(parseHistoryQuery({ scheduled: 'false' }).scheduled, false);
+      assert.equal(parseHistoryQuery({ scheduled: '' }).scheduled, null);
+      assert.throws(() => parseHistoryQuery({ scheduled: 'si' }), BadRequestError);
     });
 
     it('acepta uno o varios estados, sin repetir', () => {
