@@ -104,3 +104,10 @@ export function formatAppointmentWindow(start: Date, end: Date, timeZone: string
   const [, month, day] = from.date.split('-').map(Number);
   return `${SHORT_DAYS[from.dayOfWeek]} ${day} ${SHORT_MONTHS[month! - 1]}, de ${from.time} a ${to.time}`;
 }
+
+/** «mar 8 dic a las 10:00» en la hora local de la sucursal (API-77). */
+export function formatAppointmentStart(start: Date, timeZone: string): string {
+  const local = utcToLocal(start, timeZone);
+  const [, month, day] = local.date.split('-').map(Number);
+  return `${SHORT_DAYS[local.dayOfWeek]} ${day} ${SHORT_MONTHS[month! - 1]} a las ${local.time}`;
+}
