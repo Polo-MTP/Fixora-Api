@@ -63,6 +63,8 @@ export interface ServiceRequestStatusChangedPayload {
   historyPersisted?: boolean;
   /** API-62: expiró después de que el proveedor la rechazó; el cliente ya tiene ese aviso. */
   rejectedByProvider?: boolean;
+  /** API-75: la solicitud nueva es una cita (trae scheduled_at). */
+  scheduled?: boolean;
 }
 
 export class ServiceRequestStatusChangedEvent extends BaseDomainEvent<ServiceRequestStatusChangedPayload> {

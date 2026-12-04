@@ -168,6 +168,8 @@ export interface BranchPublicProfileResponse {
   reviews_count: number;
   total_jobs: number;
   accepting_request: boolean;
+  /** Todos sus técnicos atienden otro servicio: solo se puede agendar (API-75). */
+  busy_now: boolean;
   location: BranchPublicLocation;
   schedules: BranchScheduleResponse[];
   categories: BranchCategoryResponse[];

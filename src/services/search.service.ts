@@ -16,6 +16,7 @@ import { BadRequestError } from '../errors/app-error.ts';
 import { checkBranchSchedule } from './technician-availability.service.ts';
 import { isAvailableNow } from './branch-online.rules.ts';
 import { onlineBranchIds } from './branch-online.service.ts';
+import { busyBranchIds } from './technician-busy.rules.ts';
 import { storageService } from './storage.service.ts';
 import { matchingService } from './matching.service.ts';
 import { NAME_SEARCH_RADIUS_KM, matchesName, parseNameQuery } from './search.rules.ts';
@@ -236,6 +237,11 @@ export class SearchService {
       .where(and(inArray(employees.branch_id, branchIds), eq(employees.active, true)));
     // API-61: sucursales con algún técnico en línea; null si Redis no responde.
     const online = await onlineBranchIds(branchEmployees.filter((e) => e.canAttend));
+    // API-75: sucursales con todos sus técnicos atendiendo otro servicio.
+    const busy = await busyBranchIds(
+      branchEmployees.filter((e) => e.canAttend),
+      now,
+    );
 
     const employeeIds = branchEmployees.map((e) => e.id);
     const profiles =
@@ -288,7 +294,9 @@ export class SearchService {
 
       const isOpenNow = scheduleResult.isOpen;
       const onlineNow = online?.has(b.id.toString()) ?? false;
-      if (availableNow && !isAvailableNow(isOpenNow, online ? onlineNow : null)) continue;
+      const busyNow = busy.has(b.id.toString());
+      if (availableNow && (busyNow || !isAvailableNow(isOpenNow, online ? onlineNow : null)))
+        continue;
 
       // Calificación y reseñas: las mantiene al día RatingObserver al guardarse cada reseña (API-39).
       const branchEmps = branchEmployees.filter((e) => e.branchId === b.id);
@@ -328,6 +336,7 @@ export class SearchService {
         base_price: basePrice,
         open_now: isOpenNow,
         online_now: onlineNow,
+        busy_now: busyNow,
       });
     }
 

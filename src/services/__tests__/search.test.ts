@@ -45,6 +45,7 @@ describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () 
         base_price: '300.00',
         open_now: true,
         online_now: false,
+        busy_now: false,
       },
       {
         id: '2',
@@ -60,6 +61,7 @@ describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () 
         base_price: '200.00',
         open_now: true,
         online_now: false,
+        busy_now: false,
       },
       {
         id: '3',
@@ -75,6 +77,7 @@ describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () 
         base_price: '250.00',
         open_now: false, // Cerrada
         online_now: false,
+        busy_now: false,
       },
       {
         id: '4',
@@ -90,6 +93,7 @@ describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () 
         base_price: null, // Sin precio de categoría
         open_now: true,
         online_now: false,
+        busy_now: false,
       },
     ];
 
@@ -272,6 +276,7 @@ describe('API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros', () 
             base_price: '280.00',
             open_now: true,
             online_now: false,
+            busy_now: false,
           },
         ],
         pagination: {

@@ -15,7 +15,7 @@ describe('API-28: aviso de solicitud entrante al proveedor', () => {
   let bus: EventBus;
   let persisted: NotificationRecord[];
   let pushed: NotificationRecord[];
-  let lookups: { employeeId: string | null; branchId: string }[];
+  let lookups: { employeeId: string | null; branchId: string; skipBusy?: boolean }[];
   let recipients: string[];
 
   beforeEach(() => {
@@ -61,7 +61,8 @@ describe('API-28: aviso de solicitud entrante al proveedor', () => {
   it('una solicitud nueva avisa como alarma al personal de la sucursal y no al cliente', async () => {
     await bus.notify(created());
 
-    assert.deepEqual(lookups, [{ employeeId: null, branchId: '2' }]);
+    // API-75: inmediata, así que no le suena a quien está atendiendo otro servicio.
+    assert.deepEqual(lookups, [{ employeeId: null, branchId: '2', skipBusy: true }]);
     assert.deepEqual(
       pushed.map((record) => record.userId),
       ['77', '88'],
@@ -83,11 +84,17 @@ describe('API-28: aviso de solicitud entrante al proveedor', () => {
 
     await bus.notify(created({ employeeId: '40' }));
 
-    assert.deepEqual(lookups, [{ employeeId: '40', branchId: '2' }]);
+    assert.deepEqual(lookups, [{ employeeId: '40', branchId: '2', skipBusy: true }]);
     assert.deepEqual(
       pushed.map((record) => record.userId),
       ['91'],
     );
+  });
+
+  it('una cita sí le avisa a todo el personal aunque alguien esté ocupado ahora (API-75)', async () => {
+    await bus.notify(created({ scheduled: true }));
+
+    assert.deepEqual(lookups, [{ employeeId: null, branchId: '2' }]);
   });
 
   it('la de emergencia no avisa al crearse: avisa el despacho, también como alarma', async () => {
