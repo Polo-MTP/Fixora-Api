@@ -5,6 +5,7 @@ import { RealTimeObserver } from './observers/realtime.observer.ts';
 import { EmailObserver } from './observers/email.observer.ts';
 import { RatingObserver } from './observers/rating.observer.ts';
 import { SanctionObserver } from './observers/sanction.observer.ts';
+import { AlarmWithdrawalObserver } from './observers/alarm-withdrawal.observer.ts';
 import { DOMAIN_EVENTS } from './events/domain-events.ts';
 
 export * from './interfaces/domain-event.interface.ts';
@@ -18,6 +19,7 @@ export * from './observers/realtime.observer.ts';
 export * from './observers/email.observer.ts';
 export * from './observers/rating.observer.ts';
 export * from './observers/sanction.observer.ts';
+export * from './observers/alarm-withdrawal.observer.ts';
 
 export interface SetupObserversOptions {
   notificationObserver?: NotificationObserver;
@@ -26,6 +28,7 @@ export interface SetupObserversOptions {
   emailObserver?: EmailObserver;
   ratingObserver?: RatingObserver;
   sanctionObserver?: SanctionObserver;
+  alarmWithdrawalObserver?: AlarmWithdrawalObserver;
 }
 
 /**
@@ -41,6 +44,7 @@ export function setupDomainEventObservers(
   const emailObserver = options?.emailObserver ?? new EmailObserver();
   const ratingObserver = options?.ratingObserver ?? new RatingObserver();
   const sanctionObserver = options?.sanctionObserver ?? new SanctionObserver();
+  const alarmWithdrawalObserver = options?.alarmWithdrawalObserver ?? new AlarmWithdrawalObserver();
 
   // Registrar observadores para los eventos de dominio principales
   const domainEventTypes = [
@@ -67,6 +71,9 @@ export function setupDomainEventObservers(
     bus.register(eventType, notificationObserver);
     bus.register(eventType, realtimeObserver);
   }
+
+  // API-74: aviso silencioso para quitar la alarma a los técnicos que ya no pueden responder.
+  bus.register(DOMAIN_EVENTS.SERVICE_REQUEST_STATUS_CHANGED, alarmWithdrawalObserver);
 
   // El recordatorio de adeudo solo se le avisa al cliente.
   bus.register(DOMAIN_EVENTS.DEBT_REMINDER, notificationObserver);
@@ -101,5 +108,6 @@ export function setupDomainEventObservers(
     emailObserver,
     ratingObserver,
     sanctionObserver,
+    alarmWithdrawalObserver,
   };
 }

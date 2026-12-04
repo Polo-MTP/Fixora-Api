@@ -225,6 +225,37 @@ export class FcmService {
   }
 
   /**
+   * Aviso silencioso (API-74): solo datos, sin título ni sonido. La app lo usa para quitar la
+   * alarma de una solicitud que ya no puede responder; con prioridad alta llega aunque esté cerrada.
+   */
+  public async sendSilentData(
+    userId: string | bigint,
+    data: Record<string, string>,
+    ttlSeconds = 5 * 60,
+  ): Promise<PushSendResult> {
+    const activeTokens = await deviceTokenService.getActiveTokensForUser(userId);
+    if (activeTokens.length === 0) {
+      return { successCount: 0, failureCount: 0, dispatchedTokens: [], invalidTokens: [] };
+    }
+
+    const message: MulticastMessage = {
+      tokens: activeTokens.map((t) => t.token),
+      data,
+      android: { priority: 'high', ttl: ttlSeconds * 1000 },
+      apns: {
+        headers: {
+          'apns-priority': '5',
+          'apns-push-type': 'background',
+          'apns-expiration': String(Math.floor(Date.now() / 1000) + ttlSeconds),
+        },
+        payload: { aps: { contentAvailable: true } },
+      },
+    };
+
+    return this.sendMulticast(message);
+  }
+
+  /**
    * Envía un mensaje multicast a través de Firebase Messaging o simulación local.
    * Invalida automáticamente los tokens reportados como caducados o no registrados.
    */

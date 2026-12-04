@@ -18,6 +18,7 @@ import {
 import { HistoryObserver, type HistoryEntry } from '../observers/history.observer.ts';
 import { RealTimeObserver, type RealTimeMessage } from '../observers/realtime.observer.ts';
 import { setupDomainEventObservers } from '../index.ts';
+import { AlarmWithdrawalObserver } from '../observers/alarm-withdrawal.observer.ts';
 
 describe('Observadores desacoplados de dominio', () => {
   let bus: EventBus;
@@ -52,6 +53,10 @@ describe('Observadores desacoplados de dominio', () => {
       notificationObserver,
       historyObserver,
       realtimeObserver: realTimeObserver,
+      alarmWithdrawalObserver: new AlarmWithdrawalObserver(
+        async () => [],
+        async () => {},
+      ),
     });
   });
 
@@ -71,8 +76,9 @@ describe('Observadores desacoplados de dominio', () => {
 
       const summary = await bus.notify(event);
 
-      assert.equal(summary.totalObservers, 3);
-      assert.equal(summary.succeeded, 3);
+      // Notificación, historial, tiempo real y retiro de alarmas (API-74).
+      assert.equal(summary.totalObservers, 4);
+      assert.equal(summary.succeeded, 4);
       assert.equal(summary.failed, 0);
 
       // 1. Notificación generada
