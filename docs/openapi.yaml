@@ -3082,6 +3082,57 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/branches/{id}/availability/days:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+        - Solicitudes de servicio
+      summary: 'Horarios libres de los próximos días'
+      description: >-
+        Los próximos `days` días desde hoy, en la zona horaria de la sucursal, con sus horarios
+        libres para agendar. Usa las mismas reglas que `/availability` (horario, bloqueos, citas
+        tomadas y duración de la categoría). `open` es falso si ese día no tiene horario o la
+        sucursal no recibe solicitudes; `free_slots` dice cuántos horarios quedan (con 0 el día se
+        muestra apagado).
+      x-estado: implementado
+      x-ticket: API-80
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: category_id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: days
+          required: false
+          description: Cuántos días, de 1 a 31. Por defecto 14.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 31
+            default: 14
+      responses:
+        '200':
+          description: Días con sus horarios libres.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AvailabilityDays'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/service-requests:
     get:
       tags:
@@ -8760,6 +8811,36 @@ components:
         ends_at:
           type: string
           format: date-time
+
+    AvailabilityDays:
+      type: object
+      properties:
+        timezone:
+          type: string
+          example: America/Monterrey
+        duration_minutes:
+          type: integer
+          nullable: true
+          description: Duración del servicio; nula si la sucursal no recibe solicitudes.
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                format: date
+              day_of_week:
+                type: integer
+                description: 0 = domingo.
+              open:
+                type: boolean
+              free_slots:
+                type: integer
+              slots:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimeSlot'
 
     ServiceRequestCreate:
       type: object
