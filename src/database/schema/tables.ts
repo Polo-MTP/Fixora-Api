@@ -88,6 +88,18 @@ export const sessions = pgTable('sessions', {
   last_used_at: timestamp('last_used_at').notNull().defaultNow(),
 });
 
+// Pregunta secreta para recuperar la contraseña (API-84). La respuesta se guarda con bcrypt.
+export const security_questions = pgTable('security_questions', {
+  user_id: bigint('user_id', { mode: 'bigint' })
+    .primaryKey()
+    .references(() => users.UniqueID),
+  question: varchar('question', { length: 40 }).notNull(),
+  answer_hash: varchar('answer_hash', { length: 100 }).notNull(),
+  failed_attempts: integer('failed_attempts').notNull().default(0),
+  locked_until: timestamp('locked_until'),
+  updated_at: timestamp('updated_at').notNull().defaultNow(),
+});
+
 export const personal_data = pgTable('personal_data', {
   UniqueID: bigserial('UniqueID', { mode: 'bigint' }).primaryKey(),
   user_id: bigint('user_id', { mode: 'bigint' })

@@ -5,6 +5,11 @@ import {
   forgotPasswordController,
   resetPasswordController,
 } from '../controllers/password-recovery.controller.ts';
+import {
+  listSecurityQuestionsController,
+  recoveryQuestionController,
+  resetWithAnswerController,
+} from '../controllers/security-question.controller.ts';
 
 const router = Router();
 
@@ -19,5 +24,28 @@ router.post('/forgot-password', authIpRateLimit, authAccountRateLimit, forgotPas
 // Validar código y establecer nueva contraseña.
 // Ruta pública, no requiere JWT.
 router.post('/reset-password', authIpRateLimit, authAccountRateLimit, resetPasswordController);
+
+// ============================================================
+// API-84: RECUPERACIÓN CON PREGUNTA SECRETA
+// ============================================================
+
+// Preguntas que se pueden elegir.
+router.get('/security-questions', listSecurityQuestionsController);
+
+// Pregunta de la cuenta (o una de relleno si el correo no existe).
+router.post(
+  '/forgot-password/question',
+  authIpRateLimit,
+  authAccountRateLimit,
+  recoveryQuestionController,
+);
+
+// Responder la pregunta y establecer la nueva contraseña.
+router.post(
+  '/reset-password/question',
+  authIpRateLimit,
+  authAccountRateLimit,
+  resetWithAnswerController,
+);
 
 export default router;

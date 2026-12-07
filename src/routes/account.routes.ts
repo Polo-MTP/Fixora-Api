@@ -11,6 +11,10 @@ import {
   revokeSessionController,
 } from '../controllers/session.controller.ts';
 import {
+  getMyQuestionController,
+  setMyQuestionController,
+} from '../controllers/security-question.controller.ts';
+import {
   listMyDebtsController,
   listMyPaymentsController,
 } from '../controllers/payment.controller.ts';
@@ -59,6 +63,13 @@ router.patch('/password', accountController.changePassword);
 router.get('/sessions', listSessionsController);
 router.post('/sessions/revoke-others', revokeOtherSessionsController);
 router.delete('/sessions/:id', revokeSessionController);
+
+// ============================================================
+// PREGUNTA SECRETA (API-84)
+// ============================================================
+
+router.get('/security-question', getMyQuestionController);
+router.put('/security-question', setMyQuestionController);
 
 // Poner o quitar la foto de perfil de la cuenta (API-10)
 router.put('/photo', accountController.updateMyPhotoController);
