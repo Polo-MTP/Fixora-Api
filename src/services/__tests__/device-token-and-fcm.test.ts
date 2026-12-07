@@ -1,5 +1,6 @@
 import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { db, pgClient } from '../../config/database.ts';
 import { device_tokens, users } from '../../database/schema/tables.ts';
 import { inArray } from 'drizzle-orm';
@@ -11,6 +12,7 @@ import type { BatchResponse, MulticastMessage } from 'firebase-admin/messaging';
 describe('Integración con Firebase Cloud Messaging y tokens de dispositivo (API-16)', () => {
   let testUserId = 1n;
   let secondUserId = 2n;
+  const createdUserIds: bigint[] = [];
   const testToken1 = 'fcm_token_unit_test_alpha_1111';
   const testToken2 = 'fcm_token_unit_test_beta_2222';
   const testToken3 = 'fcm_token_unit_test_gamma_3333';
@@ -18,12 +20,27 @@ describe('Integración con Firebase Cloud Messaging y tokens de dispositivo (API
   before(async () => {
     // Obtener usuarios reales existentes en la base de datos para respetar foreign key
     const existingUsers = await db.select({ id: users.UniqueID }).from(users).limit(2);
+    const createTestUser = async () => {
+      const [createdUser] = await db
+        .insert(users)
+        .values({
+          email: `device-token-${randomUUID()}@fixora.test`,
+          password_hash: 'test-only-password-hash',
+        })
+        .returning({ id: users.UniqueID });
+      createdUserIds.push(createdUser.id);
+      return createdUser.id;
+    };
 
     if (existingUsers.length >= 1) {
       testUserId = existingUsers[0].id;
+    } else {
+      testUserId = await createTestUser();
     }
     if (existingUsers.length >= 2) {
       secondUserId = existingUsers[1].id;
+    } else {
+      secondUserId = await createTestUser();
     }
   });
 
@@ -46,6 +63,9 @@ describe('Integración con Firebase Cloud Messaging y tokens de dispositivo (API
         .where(inArray(device_tokens.token, [testToken1, testToken2, testToken3]));
     } catch {
       // Ignorar
+    }
+    if (createdUserIds.length > 0) {
+      await db.delete(users).where(inArray(users.UniqueID, createdUserIds));
     }
     await pgClient.end({ timeout: 1 });
   });
