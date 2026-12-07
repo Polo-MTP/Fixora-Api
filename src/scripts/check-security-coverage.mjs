@@ -20,7 +20,9 @@ const report = readFileSync(reportPath, 'utf8');
 const found = new Map();
 
 for (const row of report.split(/\r?\n/)) {
-  const columns = row.split('|').map((column) => column.trim());
+  // Node antepone el marcador del reporter TAP (ℹ) a las filas del informe.
+  const normalizedRow = row.replace(/^\s*ℹ\s*/, '').trim();
+  const columns = normalizedRow.split('|').map((column) => column.trim());
   const fileName = columns[0]?.split(/[\\/]/).at(-1);
   if (requirements.has(fileName) && columns.length >= 4) {
     found.set(fileName, {
