@@ -44,6 +44,7 @@ import {
   reportStatusEnum,
   reportResolutionTypeEnum,
   reportEventTypeEnum,
+  reportResponsibleEnum,
 } from './enums.ts';
 
 // ============================================================================
@@ -716,6 +717,10 @@ export const reports = pgTable(
     status: reportStatusEnum('status').notNull().default('pendiente'),
     description: text('description').notNull(),
     assigned_to: bigint('assigned_to', { mode: 'bigint' }).references(() => users.UniqueID),
+    // Área responsable; Soporte lo puede escalar a Administración (API-82).
+    responsible: reportResponsibleEnum('responsible').notNull().default('soporte'),
+    escalated_at: timestamp('escalated_at'),
+    escalated_by: bigint('escalated_by', { mode: 'bigint' }).references(() => users.UniqueID),
     resolution_type: reportResolutionTypeEnum('resolution_type'),
     resolution_note: text('resolution_note'),
     created_at: timestamp('created_at').notNull().defaultNow(),
@@ -730,6 +735,10 @@ export const reports = pgTable(
     statusCreatedIdx: index('reports_status_created_idx').on(table.status, table.created_at),
     reporterIdx: index('reports_reporter_idx').on(table.reporter_id, table.created_at),
     requestIdx: index('reports_request_idx').on(table.request_id),
+    responsibleStatusIdx: index('reports_responsible_status_idx').on(
+      table.responsible,
+      table.status,
+    ),
   }),
 );
 

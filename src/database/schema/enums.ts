@@ -143,4 +143,8 @@ export const reportEventTypeEnum = pgEnum('report_event_type', [
   'cambio_estado',
   'asignacion',
   'resolucion',
+  'escalamiento',
 ]);
+
+// Área que atiende un reporte: Soporte o, si lo escalaron, Administración (API-82).
+export const reportResponsibleEnum = pgEnum('report_responsible', ['soporte', 'administrador']);

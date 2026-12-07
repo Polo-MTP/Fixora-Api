@@ -15,6 +15,14 @@ import {
 export const INBOX_SORTS = ['prioridad', 'antiguedad', 'actividad'] as const;
 export type InboxSort = (typeof INBOX_SORTS)[number];
 
+/** Área que atiende el reporte (API-82). */
+export const REPORT_RESPONSIBLES = ['soporte', 'administrador'] as const;
+export type ReportResponsible = (typeof REPORT_RESPONSIBLES)[number];
+
+/** Largo del motivo de escalamiento. */
+export const ESCALATION_REASON_MIN = 10;
+export const ESCALATION_REASON_MAX = 500;
+
 export const TIMELINE_TYPES = [
   'estado',
   'despacho',
@@ -46,6 +54,8 @@ export interface InboxQuery {
   request_id: bigint | null;
   /** 'me', 'unassigned' o el id de una persona de Soporte. */
   assigned: 'me' | 'unassigned' | bigint | null;
+  /** Soporte o Administración (escalados, API-82). */
+  responsible: ReportResponsible | null;
   /** Folio completo o parte inicial; si son solo dígitos, también busca por id de solicitud. */
   q: string | null;
   created_from: Date | null;
@@ -148,6 +158,7 @@ export function parseInboxQuery(query: Record<string, unknown>): InboxQuery {
     request_id:
       query.request_id === undefined ? null : parseReportId(query.request_id, 'request_id'),
     assigned,
+    responsible: optional(query.responsible, REPORT_RESPONSIBLES, 'responsible'),
     q,
     created_from: createdFrom,
     created_before: createdBefore,
@@ -172,6 +183,50 @@ export function buildResolveBody(raw: unknown): Record<string, unknown> {
     throw new BadRequestError(`Campos no permitidos: ${extra.join(', ')}.`, 'VALIDATION_ERROR');
   }
   return { ...body, status: 'resuelto' };
+}
+
+export interface EscalateInput {
+  reason: string;
+  /** Administrador que lo atenderá; null lo deja sin asignar para cualquier administrador. */
+  assign_to: bigint | null;
+  priority: ReportPriority | null;
+}
+
+/** Valida el cuerpo de POST /api/support/inbox/:id/escalate (API-82). */
+export function parseEscalateInput(raw: unknown): EscalateInput {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new BadRequestError('El cuerpo de la solicitud no es válido.', 'VALIDATION_ERROR');
+  }
+  const body = raw as Record<string, unknown>;
+  const extra = Object.keys(body).filter(
+    (key) => !['reason', 'assign_to', 'priority'].includes(key),
+  );
+  if (extra.length) {
+    throw new BadRequestError(`Campos no permitidos: ${extra.join(', ')}.`, 'VALIDATION_ERROR');
+  }
+
+  if (typeof body.reason !== 'string') {
+    throw new BadRequestError('reason es obligatorio.', 'VALIDATION_ERROR');
+  }
+  const reason = body.reason.trim();
+  if (reason.length < ESCALATION_REASON_MIN || reason.length > ESCALATION_REASON_MAX) {
+    throw new BadRequestError(
+      `reason debe tener entre ${ESCALATION_REASON_MIN} y ${ESCALATION_REASON_MAX} caracteres.`,
+      'VALIDATION_ERROR',
+    );
+  }
+
+  return {
+    reason,
+    assign_to:
+      body.assign_to === undefined || body.assign_to === null
+        ? null
+        : parseReportId(body.assign_to, 'assign_to'),
+    priority:
+      body.priority === undefined || body.priority === null
+        ? null
+        : oneOf(body.priority, REPORT_PRIORITIES, 'priority'),
+  };
 }
 
 /** Valida ?types= de la línea de tiempo (lista separada por comas). Null = todos. */

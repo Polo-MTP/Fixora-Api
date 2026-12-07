@@ -20,6 +20,7 @@ import {
   type ReportCommentAddedPayload,
   type SanctionAppliedPayload,
   type SanctionLiftedPayload,
+  type ReportEscalatedPayload,
 } from '../events/domain-events.ts';
 import { db } from '../../config/database.ts';
 import {
@@ -293,6 +294,10 @@ export class NotificationObserver implements Observer<DomainEvent> {
 
       case DOMAIN_EVENTS.SANCTION_LIFTED:
         await this.handleSanctionLifted(event.payload as SanctionLiftedPayload);
+        break;
+
+      case DOMAIN_EVENTS.REPORT_ESCALATED:
+        await this.handleReportEscalated(event.payload as ReportEscalatedPayload);
         break;
 
       default:
@@ -599,6 +604,29 @@ export class NotificationObserver implements Observer<DomainEvent> {
       entityType: 'report',
       entityId: reportId,
     });
+  }
+
+  /**
+   * Reporte escalado a Administración (API-82): si se le asignó a un administrador solo se le
+   * avisa a él; si no, a todos los administradores activos.
+   */
+  private async handleReportEscalated(payload: ReportEscalatedPayload): Promise<void> {
+    const recipients = payload.assignedTo
+      ? [payload.assignedTo]
+      : await this.administratorRecipientProvider();
+    const urgent = payload.priority === 'urgente' ? ' (urgente)' : '';
+
+    for (const userId of recipients) {
+      if (userId === payload.escalatedBy) continue;
+      await this.dispatch({
+        userId,
+        type: 'reporte_escalado',
+        title: `Reporte ${payload.folio} escalado${urgent}`,
+        message: `El reporte ${payload.folio} se escaló a Administración: ${payload.reason}`,
+        entityType: 'report',
+        entityId: payload.reportId,
+      });
+    }
   }
 
   /** Aviso a la persona sancionada (API-42). Las marcas de usuario problemático son internas. */

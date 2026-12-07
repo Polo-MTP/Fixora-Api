@@ -21,6 +21,7 @@ export const DOMAIN_EVENTS = {
   REPORT_COMMENT_ADDED: 'report.comment_added',
   SANCTION_APPLIED: 'sanction.applied',
   SANCTION_LIFTED: 'sanction.lifted',
+  REPORT_ESCALATED: 'report.escalated',
 } as const;
 
 export abstract class BaseDomainEvent<T> implements DomainEvent<T> {
@@ -475,5 +476,22 @@ export interface AppointmentReminderPayload {
 export class AppointmentReminderEvent extends BaseDomainEvent<AppointmentReminderPayload> {
   constructor(payload: AppointmentReminderPayload, eventId?: string, occurredOn?: Date) {
     super(DOMAIN_EVENTS.APPOINTMENT_REMINDER, payload.requestId, payload, eventId, occurredOn);
+  }
+}
+
+/** API-82: Soporte escaló un reporte a Administración; se avisa a los administradores. */
+export interface ReportEscalatedPayload {
+  reportId: string;
+  folio: string;
+  escalatedBy: string;
+  /** Administrador al que se le asignó; null avisa a todos los administradores activos. */
+  assignedTo: string | null;
+  priority: string;
+  reason: string;
+}
+
+export class ReportEscalatedEvent extends BaseDomainEvent<ReportEscalatedPayload> {
+  constructor(payload: ReportEscalatedPayload, eventId?: string, occurredOn?: Date) {
+    super(DOMAIN_EVENTS.REPORT_ESCALATED, payload.reportId, payload, eventId, occurredOn);
   }
 }

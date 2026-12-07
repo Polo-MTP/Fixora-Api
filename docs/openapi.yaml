@@ -4977,6 +4977,12 @@ paths:
             type: string
           description: '`me`, `unassigned` o el id de una persona de Soporte.'
         - in: query
+          name: responsible
+          schema:
+            type: string
+            enum: [soporte, administrador]
+          description: Área que atiende el caso. `administrador` lista los escalados (API-82).
+        - in: query
           name: request_id
           schema:
             type: string
@@ -5079,6 +5085,86 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: El caso ya está cerrado (`REPORT_CLOSED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/inbox/{id}/escalate:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+        - Soporte
+      summary: Escalar un caso a Administración
+      description: |
+        Soporte pasa el caso a Administración cuando no lo puede resolver (por ejemplo, un reembolso fuera de
+        su alcance o una sanción grave). El caso queda con `responsible: administrador`, `escalated_at` y
+        `escalated_by`, y se asigna al administrador de `assign_to`; sin él queda sin asignar para que lo tome
+        cualquier administrador. Con `priority` también se puede subir la prioridad. El estado no cambia.
+
+        El motivo se guarda en la bitácora como evento `escalamiento` interno: quien reportó no lo ve. Se avisa
+        por notificación y push al administrador asignado o, si no hay, a todos los administradores activos.
+      x-estado: implementado
+      x-ticket: API-82
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reason
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+                  minLength: 10
+                  maxLength: 500
+                  description: Por qué se escala. Nota interna.
+                assign_to:
+                  type: string
+                  description: Id de un usuario Administrador activo.
+                priority:
+                  type: string
+                  enum: [baja, media, alta, urgente]
+            examples:
+              sinAsignar:
+                value:
+                  reason: El cliente pide un reembolso mayor al que Soporte puede autorizar.
+              asignado:
+                value:
+                  reason: Posible fraude del técnico; requiere revisar una sanción de bloqueo.
+                  assign_to: '3'
+                  priority: urgente
+      responses:
+        '200':
+          description: Caso escalado.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Report'
+        '400':
+          description: Cuerpo inválido (`VALIDATION_ERROR`) o `assign_to` no es un Administrador activo (`INVALID_ASSIGNEE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: El caso ya está cerrado (`REPORT_CLOSED`) o ya estaba escalado (`REPORT_ALREADY_ESCALATED`).
           content:
             application/json:
               schema:
@@ -9743,7 +9829,7 @@ components:
           type: string
         type:
           type: string
-          enum: [comentario, cambio_estado, asignacion, resolucion]
+          enum: [comentario, cambio_estado, asignacion, resolucion, escalamiento]
         author_name:
           type: string
           description: Quien reportó ve "Soporte" en lugar del nombre de la persona que atiende.
@@ -9848,6 +9934,21 @@ components:
             - string
             - 'null'
           description: Solo lo ve Soporte.
+        responsible:
+          type: string
+          enum: [soporte, administrador]
+          description: Solo lo ve Soporte. Área que atiende el caso; `administrador` si se escaló (API-82).
+        escalated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Solo lo ve Soporte. Cuándo se escaló a Administración.
+        escalated_by:
+          type:
+            - string
+            - 'null'
+          description: Solo lo ve Soporte. Quién lo escaló.
 
     ReportListPage:
       type: object
@@ -10094,6 +10195,9 @@ components:
               type: integer
             urgent_open:
               type: integer
+            escalated_open:
+              type: integer
+              description: Abiertos que están escalados a Administración (API-82).
             overdue_open:
               type: integer
             overdue_after_hours:
@@ -10128,6 +10232,17 @@ components:
               reported:
                 $ref: '#/components/schemas/InboxPerson'
               assigned_to:
+                $ref: '#/components/schemas/InboxPerson'
+              responsible:
+                type: string
+                enum: [soporte, administrador]
+                description: Área que atiende el caso (API-82).
+              escalated_at:
+                type:
+                  - string
+                  - 'null'
+                format: date-time
+              escalated_by:
                 $ref: '#/components/schemas/InboxPerson'
               evidence_count:
                 type: integer

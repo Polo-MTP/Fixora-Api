@@ -1,7 +1,12 @@
 import type { Request, Response, NextFunction } from 'express';
 import { AppError } from '../errors/app-error.ts';
 import { getServiceTimeline } from '../services/service-timeline.service.ts';
-import { assignFromInbox, listInbox, resolveFromInbox } from '../services/support-inbox.service.ts';
+import {
+  assignFromInbox,
+  escalateFromInbox,
+  listInbox,
+  resolveFromInbox,
+} from '../services/support-inbox.service.ts';
 
 function actorFromRequest(req: Request) {
   if (!req.user) throw new AppError('Debes iniciar sesión.', 401, 'AUTHENTICATION_REQUIRED');
@@ -32,6 +37,17 @@ export async function resolveInboxController(req: Request, res: Response, next: 
   try {
     const data = await resolveFromInbox(actorFromRequest(req), req.params.id, req.body);
     return res.status(200).json({ success: true, message: 'Reporte resuelto.', data });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function escalateInboxController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = await escalateFromInbox(actorFromRequest(req), req.params.id, req.body);
+    return res
+      .status(200)
+      .json({ success: true, message: 'Reporte escalado a Administración.', data });
   } catch (error) {
     return next(error);
   }

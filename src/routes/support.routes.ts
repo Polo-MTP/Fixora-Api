@@ -5,6 +5,7 @@ import {
   assignInboxController,
   listInboxController,
   resolveInboxController,
+  escalateInboxController,
   serviceTimelineController,
 } from '../controllers/support.controller.ts';
 
@@ -17,6 +18,7 @@ router.use(authenticateToken, authorizeRoles('soporte', 'administrador'));
 router.get('/inbox', listInboxController);
 router.post('/inbox/:id/assign', assignInboxController);
 router.post('/inbox/:id/resolve', resolveInboxController);
+router.post('/inbox/:id/escalate', escalateInboxController);
 
 // Historial auditable de un servicio.
 router.get('/service-requests/:id/timeline', serviceTimelineController);
