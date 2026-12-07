@@ -102,6 +102,9 @@ export function setupDomainEventObservers(
   bus.register(DOMAIN_EVENTS.SANCTION_APPLIED, notificationObserver);
   bus.register(DOMAIN_EVENTS.SANCTION_LIFTED, notificationObserver);
 
+  // Escalamiento de reportes (API-82): aviso a Administración.
+  bus.register(DOMAIN_EVENTS.REPORT_ESCALATED, notificationObserver);
+
   return {
     bus,
     notificationObserver,
