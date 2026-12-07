@@ -8,6 +8,12 @@ import { AuthError, login, logout, refreshSession } from '../auth.service.ts';
 import { AuthWorld } from '../../../tests/helpers/auth-world.ts';
 import { installFakeDb, type FakeDb } from '../../../tests/helpers/fake-db.ts';
 
+/** El login sin verificación en dos pasos siempre trae tokens (API-85). */
+function withTokens<T extends object>(result: T): Exclude<T, { mfa_required: true }> {
+  assert.ok(!('mfa_required' in result), 'se esperaba un login sin verificación en dos pasos');
+  return result as Exclude<T, { mfa_required: true }>;
+}
+
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 async function rejectsWith(promise: Promise<unknown>, status: number, code: string) {
@@ -32,7 +38,7 @@ describe('auth.service', () => {
   describe('login', () => {
     it('con credenciales correctas devuelve usuario y tokens, y guarda la sesión', async () => {
       const user = await world.addUser({ email: 'ana@fixora.test', role: 'cliente' });
-      const result = await login('ANA@Fixora.test ', user.password);
+      const result = withTokens(await login('ANA@Fixora.test ', user.password));
 
       assert.equal(result.message, 'Inicio de sesión exitoso.');
       assert.deepEqual(result.user, {
@@ -48,7 +54,7 @@ describe('auth.service', () => {
 
     it('el access token lleva sub, rol, sid, tipo, emisor y audiencia correctos', async () => {
       const user = await world.addUser({ role: 'administrador' });
-      const { tokens } = await login(user.email, user.password);
+      const { tokens } = withTokens(await login(user.email, user.password));
       const payload = jwt.verify(
         tokens.accessToken,
         process.env.JWT_ACCESS_SECRET!,
@@ -66,7 +72,7 @@ describe('auth.service', () => {
 
     it('el refresh token se firma con otro secreto y dura 7 días', async () => {
       const user = await world.addUser();
-      const { tokens } = await login(user.email, user.password);
+      const { tokens } = withTokens(await login(user.email, user.password));
 
       assert.throws(() => jwt.verify(tokens.refreshToken, process.env.JWT_ACCESS_SECRET!));
       const payload = jwt.verify(
@@ -79,7 +85,7 @@ describe('auth.service', () => {
 
     it('en la base solo se guarda el hash del refresh token, nunca el token', async () => {
       const user = await world.addUser();
-      const { tokens } = await login(user.email, user.password);
+      const { tokens } = withTokens(await login(user.email, user.password));
       const stored = world.sessions[0]!;
 
       assert.equal(stored.refresh_hash, sha256(tokens.refreshToken));
@@ -93,15 +99,15 @@ describe('auth.service', () => {
 
     it('cada inicio de sesión crea una sesión distinta', async () => {
       const user = await world.addUser();
-      await login(user.email, user.password);
-      await login(user.email, user.password);
+      withTokens(await login(user.email, user.password));
+      withTokens(await login(user.email, user.password));
       assert.equal(world.sessions.length, 2);
       assert.notEqual(world.sessions[0]!.id, world.sessions[1]!.id);
     });
 
     it('reinicia el contador de intentos fallidos al acertar', async () => {
       const user = await world.addUser({ failedAttempts: 3 });
-      await login(user.email, user.password);
+      withTokens(await login(user.email, user.password));
       assert.equal(user.failed_attempts, 0);
       assert.equal(user.locked_until, null);
     });
@@ -164,7 +170,7 @@ describe('auth.service', () => {
         lockedUntil: new Date(Date.now() - 1000),
         failedAttempts: 4,
       });
-      const result = await login(user.email, user.password);
+      const result = withTokens(await login(user.email, user.password));
       assert.ok(result.tokens.accessToken);
       assert.equal(user.locked_until, null);
       assert.equal(user.failed_attempts, 0);
@@ -200,7 +206,7 @@ describe('auth.service', () => {
 
     it('un proveedor por_aprobar recibe tokens con alcance limitado supplier_application', async () => {
       const user = await world.addUser({ role: 'proveedor', state: 'por_aprobar' });
-      const { tokens, user: publicUser } = await login(user.email, user.password);
+      const { tokens, user: publicUser } = withTokens(await login(user.email, user.password));
       const access = jwt.verify(
         tokens.accessToken,
         process.env.JWT_ACCESS_SECRET!,
@@ -217,7 +223,7 @@ describe('auth.service', () => {
 
     it('no expone el hash de la contraseña en la respuesta', async () => {
       const user = await world.addUser();
-      const result = await login(user.email, user.password);
+      const result = withTokens(await login(user.email, user.password));
       assert.ok(!JSON.stringify(result).includes(user.password_hash));
       assert.ok(!('password_hash' in result.user));
     });
@@ -226,7 +232,7 @@ describe('auth.service', () => {
   describe('refreshSession', () => {
     async function session(options = {}) {
       const user = await world.addUser(options);
-      const { tokens } = await login(user.email, user.password);
+      const { tokens } = withTokens(await login(user.email, user.password));
       return { user, tokens };
     }
 
@@ -250,8 +256,8 @@ describe('auth.service', () => {
 
     it('dos refresh tokens emitidos en el mismo segundo son distintos (jti único)', async () => {
       const user = await world.addUser();
-      const first = await login(user.email, user.password);
-      const second = await login(user.email, user.password);
+      const first = withTokens(await login(user.email, user.password));
+      const second = withTokens(await login(user.email, user.password));
       assert.notEqual(first.tokens.refreshToken, second.tokens.refreshToken);
       const jti = (token: string) => (jwt.decode(token) as jwt.JwtPayload).jti;
       assert.ok(jti(first.tokens.refreshToken));
@@ -341,7 +347,7 @@ describe('auth.service', () => {
   describe('logout', () => {
     it('revoca la sesión del refresh token', async () => {
       const user = await world.addUser();
-      const { tokens } = await login(user.email, user.password);
+      const { tokens } = withTokens(await login(user.email, user.password));
       const result = await logout(tokens.refreshToken);
 
       assert.equal(result.message, 'Sesión cerrada correctamente.');
@@ -350,14 +356,14 @@ describe('auth.service', () => {
 
     it('tras cerrar sesión el refresh token ya no renueva', async () => {
       const user = await world.addUser();
-      const { tokens } = await login(user.email, user.password);
+      const { tokens } = withTokens(await login(user.email, user.password));
       await logout(tokens.refreshToken);
       await rejectsWith(refreshSession(tokens.refreshToken), 401, 'INVALID_SESSION');
     });
 
     it('un refresh token inválido o un access token no cierran nada', async () => {
       const user = await world.addUser();
-      const { tokens } = await login(user.email, user.password);
+      const { tokens } = withTokens(await login(user.email, user.password));
       await rejectsWith(logout('basura'), 401, 'INVALID_REFRESH_TOKEN');
       await rejectsWith(logout(tokens.accessToken), 401, 'INVALID_REFRESH_TOKEN');
       assert.equal(world.sessions[0]!.revoked, false);
@@ -365,8 +371,8 @@ describe('auth.service', () => {
 
     it('cerrar una sesión no afecta a las demás sesiones del mismo usuario', async () => {
       const user = await world.addUser();
-      const first = await login(user.email, user.password);
-      const second = await login(user.email, user.password);
+      const first = withTokens(await login(user.email, user.password));
+      const second = withTokens(await login(user.email, user.password));
       await logout(first.tokens.refreshToken);
 
       assert.equal(world.sessions[0]!.revoked, true);

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { authAccountRateLimit, authIpRateLimit } from '../middlewares/rate-limit.middleware.ts';
 import {
   loginController,
+  loginMfaController,
   refreshController,
   logoutController,
   registerClientController,
@@ -18,6 +19,9 @@ const router = Router();
 
 // Iniciar sesión.
 router.post('/login', authIpRateLimit, authAccountRateLimit, loginController);
+
+// Segundo paso cuando la cuenta tiene verificación en dos pasos (API-85).
+router.post('/login/mfa', authIpRateLimit, loginMfaController);
 
 // Renovar los tokens de una sesión.
 router.post('/refresh', refreshController);

@@ -7,6 +7,7 @@ import type { SignOptions } from 'jsonwebtoken';
 
 import { db } from '../config/database.ts';
 import { roles, sessions, users } from '../database/schema/tables.ts';
+import { isMfaEnabled, verifyMfaCode } from './mfa.service.ts';
 import {
   IP_ADDRESS_MAX,
   USER_AGENT_MAX,
@@ -320,6 +321,25 @@ export async function login(emailInput: string, password: string, client: Sessio
     })
     .where(eq(users.UniqueID, user.UniqueID));
 
+  // Con la verificación en dos pasos activa, la sesión se crea hasta validar el código (API-85).
+  if (await isMfaEnabled(user.UniqueID)) {
+    return {
+      message: 'Escribe el código de tu app autenticadora.',
+      mfa_required: true as const,
+      mfa_token: createMfaToken(user.UniqueID.toString()),
+      user: publicUser(user),
+    };
+  }
+
+  return issueSession(user, accessScope, client);
+}
+
+/** Crea la sesión y sus tokens una vez autenticado el usuario. */
+async function issueSession(
+  user: UserWithRole,
+  accessScope: 'supplier_application' | undefined,
+  client: SessionClient,
+) {
   const userId = user.UniqueID.toString();
   const sessionId = randomUUID();
 
@@ -349,6 +369,110 @@ export async function login(emailInput: string, password: string, client: Sessio
       expiresIn: ACCESS_TOKEN_TTL,
     },
   };
+}
+
+const MFA_TOKEN_TTL = '5m';
+
+function createMfaToken(userId: string): string {
+  return jwt.sign({ sub: userId, type: 'mfa' }, ACCESS_SECRET!, {
+    expiresIn: MFA_TOKEN_TTL,
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE,
+  });
+}
+
+function verifyMfaToken(token: unknown): bigint {
+  try {
+    if (typeof token !== 'string' || !token) throw new Error('vacío');
+    const decoded = jwt.verify(token, ACCESS_SECRET!, {
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    });
+    if (
+      typeof decoded === 'string' ||
+      decoded.type !== 'mfa' ||
+      typeof decoded.sub !== 'string' ||
+      !/^[1-9]\d*$/.test(decoded.sub)
+    ) {
+      throw new Error('payload');
+    }
+    return BigInt(decoded.sub);
+  } catch {
+    throw new AuthError(
+      401,
+      'INVALID_MFA_TOKEN',
+      'La verificación expiró. Vuelve a iniciar sesión.',
+    );
+  }
+}
+
+/**
+ * Segundo paso del inicio de sesión (API-85): valida el código de la app autenticadora o un código
+ * de respaldo y crea la sesión. Los códigos equivocados cuentan como intentos fallidos de la cuenta.
+ */
+export async function completeMfaLogin(
+  mfaToken: unknown,
+  code: unknown,
+  client: SessionClient = {},
+) {
+  const userId = verifyMfaToken(mfaToken);
+  if (typeof code !== 'string' || !code.trim()) {
+    throw new AuthError(400, 'INVALID_INPUT', 'Debes escribir el código de verificación.');
+  }
+
+  const [user] = await db
+    .select({
+      UniqueID: users.UniqueID,
+      email: users.email,
+      password_hash: users.password_hash,
+      state: users.state,
+      failed_attempts: users.failed_attempts,
+      locked_until: users.locked_until,
+      role_name: roles.name,
+      role_active: roles.active,
+    })
+    .from(users)
+    .innerJoin(roles, eq(users.role_id, roles.UniqueID))
+    .where(eq(users.UniqueID, userId))
+    .limit(1);
+  if (!user) throw new AuthError(401, 'INVALID_MFA_TOKEN', 'La verificación ya no es válida.');
+
+  if (user.locked_until && user.locked_until > new Date()) {
+    throw new AuthError(
+      423,
+      'ACCOUNT_TEMPORARILY_LOCKED',
+      'La cuenta está bloqueada temporalmente. Intenta más tarde.',
+    );
+  }
+
+  const accessScope = validateActiveAccount(user.state, user.role_active, user.role_name);
+
+  if (!(await verifyMfaCode(user.UniqueID, code))) {
+    const failedAttempts = user.failed_attempts + 1;
+    const shouldLock = failedAttempts >= MAX_LOGIN_ATTEMPTS;
+    await db
+      .update(users)
+      .set({
+        failed_attempts: shouldLock ? 0 : failedAttempts,
+        locked_until: shouldLock ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000) : null,
+      })
+      .where(eq(users.UniqueID, user.UniqueID));
+    if (shouldLock) {
+      throw new AuthError(
+        423,
+        'ACCOUNT_TEMPORARILY_LOCKED',
+        `Se alcanzó el límite de intentos. Intenta de nuevo en ${LOCK_MINUTES} minutos.`,
+      );
+    }
+    throw new AuthError(401, 'INVALID_MFA_CODE', 'El código de verificación no es correcto.');
+  }
+
+  await db
+    .update(users)
+    .set({ failed_attempts: 0, locked_until: null })
+    .where(eq(users.UniqueID, user.UniqueID));
+
+  return issueSession(user as UserWithRole, accessScope, client);
 }
 
 /**

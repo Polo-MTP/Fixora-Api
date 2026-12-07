@@ -14,6 +14,12 @@ import { installFakeRedis, type FakeRedis } from '../../../tests/helpers/fake-re
 import { captureMail, type MailCapture } from '../../../tests/helpers/mail.ts';
 import { setCustomEmailSender } from '../email.service.ts';
 
+/** El login sin verificación en dos pasos siempre trae tokens (API-85). */
+function withTokens<T extends object>(result: T): Exclude<T, { mfa_required: true }> {
+  assert.ok(!('mfa_required' in result), 'se esperaba un login sin verificación en dos pasos');
+  return result as Exclude<T, { mfa_required: true }>;
+}
+
 const GENERIC =
   'Si el correo está registrado, recibirás instrucciones para recuperar tu contraseña.';
 const NEW_PASSWORD = 'Nueva-Clave-456';
@@ -150,7 +156,7 @@ describe('Recuperación de contraseña (API-9)', () => {
       const result = await resetPassword(user.email, code, NEW_PASSWORD);
       assert.equal(result.message, 'Contraseña restablecida correctamente.');
 
-      const session = await login(user.email, NEW_PASSWORD);
+      const session = withTokens(await login(user.email, NEW_PASSWORD));
       assert.ok(session.tokens.accessToken);
       await assert.rejects(
         login(user.email, user.password),
@@ -166,8 +172,8 @@ describe('Recuperación de contraseña (API-9)', () => {
     });
 
     it('revoca todas las sesiones abiertas del usuario', async () => {
-      const a = await login(user.email, user.password);
-      const b = await login(user.email, user.password);
+      const a = withTokens(await login(user.email, user.password));
+      const b = withTokens(await login(user.email, user.password));
       assert.ok(a && b);
       const code = await requestCode();
       await resetPassword(user.email, code, NEW_PASSWORD);
@@ -205,7 +211,7 @@ describe('Recuperación de contraseña (API-9)', () => {
       const code = await requestCode();
       const wrong = code === '000000' ? '111111' : '000000';
       await rejects(resetPassword(user.email, wrong, NEW_PASSWORD), 400, 'INVALID_RECOVERY_CODE');
-      await login(user.email, user.password);
+      withTokens(await login(user.email, user.password));
     });
 
     it('un código que expiró se rechaza', async () => {
@@ -234,7 +240,7 @@ describe('Recuperación de contraseña (API-9)', () => {
         'RECOVERY_ATTEMPTS_EXCEEDED',
       );
       await rejects(resetPassword(user.email, code, NEW_PASSWORD), 400, 'RECOVERY_CODE_EXPIRED');
-      await login(user.email, user.password);
+      withTokens(await login(user.email, user.password));
     });
 
     it('un código emitido para una cuenta no sirve para otra', async () => {

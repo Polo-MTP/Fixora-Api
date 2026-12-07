@@ -100,6 +100,35 @@ export const security_questions = pgTable('security_questions', {
   updated_at: timestamp('updated_at').notNull().defaultNow(),
 });
 
+// Verificación en dos pasos (API-85). `secret` va cifrado con DATA_ENCRYPTION_KEY.
+export const user_mfa = pgTable('user_mfa', {
+  user_id: bigint('user_id', { mode: 'bigint' })
+    .primaryKey()
+    .references(() => users.UniqueID),
+  secret: text('secret').notNull(),
+  enabled: boolean('enabled').notNull().default(false),
+  // Último paso de 30 s aceptado: un mismo código no sirve dos veces.
+  last_used_step: bigint('last_used_step', { mode: 'number' }),
+  enabled_at: timestamp('enabled_at'),
+  created_at: timestamp('created_at').notNull().defaultNow(),
+});
+
+export const mfa_recovery_codes = pgTable(
+  'mfa_recovery_codes',
+  {
+    UniqueID: bigserial('UniqueID', { mode: 'bigint' }).primaryKey(),
+    user_id: bigint('user_id', { mode: 'bigint' })
+      .notNull()
+      .references(() => users.UniqueID),
+    code_hash: varchar('code_hash', { length: 64 }).notNull(),
+    used_at: timestamp('used_at'),
+    created_at: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    userIdx: index('mfa_recovery_codes_user_idx').on(table.user_id),
+  }),
+);
+
 export const personal_data = pgTable('personal_data', {
   UniqueID: bigserial('UniqueID', { mode: 'bigint' }).primaryKey(),
   user_id: bigint('user_id', { mode: 'bigint' })

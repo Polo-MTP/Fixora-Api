@@ -15,6 +15,12 @@ import {
   setMyQuestionController,
 } from '../controllers/security-question.controller.ts';
 import {
+  mfaDisableController,
+  mfaEnableController,
+  mfaSetupController,
+  mfaStatusController,
+} from '../controllers/mfa.controller.ts';
+import {
   listMyDebtsController,
   listMyPaymentsController,
 } from '../controllers/payment.controller.ts';
@@ -70,6 +76,15 @@ router.delete('/sessions/:id', revokeSessionController);
 
 router.get('/security-question', getMyQuestionController);
 router.put('/security-question', setMyQuestionController);
+
+// ============================================================
+// VERIFICACIÓN EN DOS PASOS (API-85)
+// ============================================================
+
+router.get('/mfa', mfaStatusController);
+router.post('/mfa/setup', mfaSetupController);
+router.post('/mfa/enable', mfaEnableController);
+router.post('/mfa/disable', mfaDisableController);
 
 // Poner o quitar la foto de perfil de la cuenta (API-10)
 router.put('/photo', accountController.updateMyPhotoController);

@@ -1,6 +1,12 @@
 import type { Request, Response, NextFunction } from 'express';
 
-import { AuthError, login, refreshSession, logout } from '../services/auth.service.ts';
+import {
+  AuthError,
+  completeMfaLogin,
+  login,
+  refreshSession,
+  logout,
+} from '../services/auth.service.ts';
 import { parseDeviceName } from '../utils/session-device.ts';
 import { deviceTokenService } from '../services/device-token.service.ts';
 
@@ -46,9 +52,15 @@ export async function loginController(
       ipAddress: req.ip ?? null,
     });
 
-    // Si la app móvil envía opcionalmente el token de dispositivo en el cuerpo del login
+    // Si la app móvil envía opcionalmente el token de dispositivo en el cuerpo del login.
+    // Con verificación en dos pasos se registra hasta completar el segundo paso.
     const deviceToken = body.deviceToken ?? body.device_token;
-    if (deviceToken && typeof deviceToken === 'string' && deviceToken.trim()) {
+    if (
+      !('mfa_required' in result) &&
+      deviceToken &&
+      typeof deviceToken === 'string' &&
+      deviceToken.trim()
+    ) {
       const platform = (body.devicePlatform ??
         body.device_platform ??
         body.platform ??
@@ -198,6 +210,49 @@ export async function resendVerificationController(
     const body = req.body ?? {};
 
     const result = await resendVerificationCode(body.email);
+
+    res.status(200).json(result);
+  } catch (error: unknown) {
+    handleAuthError(error, res, next);
+  }
+}
+
+// ============================================================
+// POST /api/auth/login/mfa
+// SEGUNDO PASO DEL INICIO DE SESIÓN (API-85)
+// ============================================================
+
+export async function loginMfaController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const body = req.body ?? {};
+    const result = await completeMfaLogin(body.mfa_token, body.code, {
+      deviceName: parseDeviceName(body.device_name ?? body.deviceName),
+      userAgent: req.get('user-agent') ?? null,
+      ipAddress: req.ip ?? null,
+    });
+
+    const deviceToken = body.deviceToken ?? body.device_token;
+    if (deviceToken && typeof deviceToken === 'string' && deviceToken.trim()) {
+      const platform = (body.devicePlatform ??
+        body.device_platform ??
+        body.platform ??
+        'android') as 'android' | 'ios' | 'web';
+      try {
+        await deviceTokenService.registerToken(result.user.id, {
+          token: deviceToken.trim(),
+          platform,
+        });
+      } catch (deviceError) {
+        console.warn(
+          '[auth.controller] No se pudo registrar el token del dispositivo:',
+          deviceError,
+        );
+      }
+    }
 
     res.status(200).json(result);
   } catch (error: unknown) {

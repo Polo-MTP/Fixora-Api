@@ -372,6 +372,9 @@ paths:
         Autentica al usuario mediante correo y contraseña.
         La cuenta debe estar activa y su rol habilitado.
         Devuelve un token de acceso y un token de renovación.
+
+        Si la cuenta tiene la verificación en dos pasos activa (API-85), no devuelve tokens: responde
+        `{ mfa_required: true, mfa_token, user }` y la sesión se crea con `POST /api/auth/login/mfa`.
       operationId: login
       security: []
       requestBody:
@@ -998,6 +1001,59 @@ paths:
   # Mi cuenta (API-10)
   # ==========================================================================
 
+  /api/auth/login/mfa:
+    post:
+      tags:
+        - Autenticación
+      summary: Segundo paso del inicio de sesión
+      description: |
+        Para cuentas con verificación en dos pasos. Recibe el `mfa_token` que devolvió el login (vale 5 minutos) y
+        un código de 6 dígitos de la app autenticadora o un código de respaldo (`abcde-12345`). Cada código sirve
+        una sola vez. Los códigos equivocados cuentan como intentos fallidos de la cuenta y la bloquean igual que
+        una contraseña equivocada.
+      x-estado: implementado
+      x-ticket: API-85
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mfa_token
+                - code
+              properties:
+                mfa_token:
+                  type: string
+                code:
+                  type: string
+                  example: '123456'
+                device_name:
+                  type: string
+                  maxLength: 120
+                device_token:
+                  type: string
+      responses:
+        '200':
+          description: Sesión creada, igual que un login normal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Código equivocado (`INVALID_MFA_CODE`) o `mfa_token` vencido o inválido (`INVALID_MFA_TOKEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '423':
+          description: Cuenta bloqueada temporalmente por intentos fallidos (`ACCOUNT_TEMPORARILY_LOCKED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/auth/security-questions:
     get:
       tags:
@@ -1376,6 +1432,187 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+
+  /api/me/mfa:
+    get:
+      tags:
+        - Cuenta
+      summary: Estado de la verificación en dos pasos
+      x-estado: implementado
+      x-ticket: API-85
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Si está activa, desde cuándo y cuántos códigos de respaldo quedan.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          enabled:
+                            type: boolean
+                          enabled_at:
+                            type:
+                              - string
+                              - 'null'
+                            format: date-time
+                          recovery_codes_left:
+                            type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/me/mfa/setup:
+    post:
+      tags:
+        - Cuenta
+      summary: Preparar la verificación en dos pasos
+      description: |
+        Pide la contraseña actual y genera un secreto nuevo, todavía apagado. Devuelve el secreto en base32 (para
+        escribirlo a mano) y el enlace `otpauth://` (para mostrarlo como código QR en la app autenticadora). El
+        secreto se guarda cifrado con `DATA_ENCRYPTION_KEY`.
+      x-estado: implementado
+      x-ticket: API-85
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - current_password
+              properties:
+                current_password:
+                  type: string
+      responses:
+        '200':
+          description: Secreto y enlace para la app autenticadora.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          secret:
+                            type: string
+                            example: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+                          otpauth_url:
+                            type: string
+                            example: otpauth://totp/Fixora%3Aana%40fixora.test?secret=JBSWY3DPEHPK3PXP&issuer=Fixora
+        '400':
+          description: Contraseña actual incorrecta (`ACCOUNT_INCORRECT_CURRENT_PASSWORD`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Ya está activa (`MFA_ALREADY_ENABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/mfa/enable:
+    post:
+      tags:
+        - Cuenta
+      summary: Activar la verificación en dos pasos
+      description: |
+        Confirma con un código de la app autenticadora. Si coincide, la activa y devuelve 8 códigos de respaldo
+        de un solo uso. **Solo se muestran esta vez**: se guardan como hash.
+      x-estado: implementado
+      x-ticket: API-85
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+              properties:
+                code:
+                  type: string
+                  example: '123456'
+      responses:
+        '200':
+          description: Activada, con los códigos de respaldo.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          enabled:
+                            type: boolean
+                          recovery_codes:
+                            type: array
+                            items:
+                              type: string
+                              example: abcde-23456
+        '400':
+          description: Código equivocado (`INVALID_MFA_CODE`) o falta el paso anterior (`MFA_NOT_SET_UP`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Ya está activa (`MFA_ALREADY_ENABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/mfa/disable:
+    post:
+      tags:
+        - Cuenta
+      summary: Desactivar la verificación en dos pasos
+      description: Pide la contraseña actual y un código vigente de la app o de respaldo. Borra el secreto y los códigos de respaldo.
+      x-estado: implementado
+      x-ticket: API-85
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - current_password
+                - code
+              properties:
+                current_password:
+                  type: string
+                code:
+                  type: string
+      responses:
+        '200':
+          description: Desactivada.
+        '400':
+          description: Contraseña o código incorrectos, o no estaba activa (`MFA_NOT_ENABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/me/sessions:
     get:
