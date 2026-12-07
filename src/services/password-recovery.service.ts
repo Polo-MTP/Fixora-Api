@@ -288,6 +288,18 @@ export async function requestPasswordRecovery(emailInput: string) {
     };
   }
 
+  // Comprobar el proveedor antes de consultar la cuenta para que su configuración
+  // no permita distinguir entre correos registrados y no registrados.
+  if (!ENV.RESEND_API_KEY || !ENV.RESEND_FROM_EMAIL) {
+    await redis.del(keys.rateLimit);
+
+    throw new PasswordRecoveryError(
+      503,
+      'RECOVERY_EMAIL_NOT_CONFIGURED',
+      'El servicio de correo de recuperación no está configurado.',
+    );
+  }
+
   // Buscar usuario en PostgreSQL.
 
   const [user] = await db
@@ -338,18 +350,6 @@ export async function requestPasswordRecovery(emailInput: string) {
   // Reiniciar los intentos del nuevo código.
 
   await redis.del(keys.attempts);
-
-  // Comprobar configuración del servicio de correo.
-
-  if (!ENV.RESEND_API_KEY || !ENV.RESEND_FROM_EMAIL) {
-    await redis.del([keys.recovery, keys.attempts, keys.rateLimit]);
-
-    throw new PasswordRecoveryError(
-      503,
-      'RECOVERY_EMAIL_NOT_CONFIGURED',
-      'El servicio de correo de recuperación no está configurado.',
-    );
-  }
 
   // Enviar correo utilizando Resend.
 

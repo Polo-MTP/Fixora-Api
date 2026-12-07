@@ -1,0 +1,917 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="Errores de la API" time="0.005573" disabled="0" errors="0" tests="12" failures="0" skipped="0" hostname="vm">
+		<testcase name="AppError usa 400 BAD_REQUEST por defecto y es operacional" time="0.001061" classname="test"/>
+		<testcase name="AppError conserva estado, código y bandera operacional personalizados" time="0.000974" classname="test"/>
+		<testcase name="NotFoundError: 404 NOT_FOUND, hereda de AppError y se reconoce con instanceof" time="0.000268" classname="test"/>
+		<testcase name="NotFoundError acepta mensaje y código propios" time="0.000160" classname="test"/>
+		<testcase name="BadRequestError: 400 BAD_REQUEST, hereda de AppError y se reconoce con instanceof" time="0.000206" classname="test"/>
+		<testcase name="BadRequestError acepta mensaje y código propios" time="0.000166" classname="test"/>
+		<testcase name="UnauthorizedError: 401 UNAUTHORIZED, hereda de AppError y se reconoce con instanceof" time="0.000244" classname="test"/>
+		<testcase name="UnauthorizedError acepta mensaje y código propios" time="0.000168" classname="test"/>
+		<testcase name="ForbiddenError: 403 FORBIDDEN, hereda de AppError y se reconoce con instanceof" time="0.000314" classname="test"/>
+		<testcase name="ForbiddenError acepta mensaje y código propios" time="0.000360" classname="test"/>
+		<testcase name="ConflictError: 409 CONFLICT, hereda de AppError y se reconoce con instanceof" time="0.000168" classname="test"/>
+		<testcase name="ConflictError acepta mensaje y código propios" time="0.000088" classname="test"/>
+	</testsuite>
+	<testsuite name="API-74: quitar la alarma a los técnicos que ya no pueden responder" time="0.009135" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+		<testcase name="al aceptarla avisa a los demás, sin repetir y sin el que aceptó" time="0.002381" classname="test"/>
+		<testcase name="si el cliente la cancela o vence, avisa a todos a los que les sonó" time="0.000469" classname="test"/>
+		<testcase name="no avisa al crearla ni en cambios posteriores" time="0.000313" classname="test"/>
+		<testcase name="si un envío falla, los demás siguen" time="0.004231" classname="test"/>
+		<testcase name="reglas" time="0.000490" classname="test"/>
+	</testsuite>
+	<testsuite name="Observadores del chat por solicitud (API-35)" time="0.006581" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+		<testcase name="publica el mensaje en la sala del chat y avisa al destinatario en su sala personal" time="0.003013" classname="test"/>
+		<testcase name="envía push al destinatario que no tiene la app conectada" time="0.000516" classname="test"/>
+		<testcase name="no envía push si el destinatario tiene la app conectada" time="0.000393" classname="test"/>
+		<testcase name="no guarda un registro en el centro de notificaciones por cada mensaje" time="0.000390" classname="test"/>
+		<testcase name="publica la marca de leído solo en la sala del chat" time="0.000708" classname="test"/>
+	</testsuite>
+	<testsuite name="EventBus (Subject del patrón Observer)" time="0.011928" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="vm">
+		<testcase name="debe registrar y consultar observadores correctamente" time="0.001596" classname="test"/>
+		<testcase name="debe desregistrar un observador por nombre" time="0.000470" classname="test"/>
+		<testcase name="debe emitir eventos a los observadores registrados para el tipo de evento" time="0.003783" classname="test"/>
+		<testcase name="un observador wildcard (*) debe recibir todos los eventos" time="0.000819" classname="test"/>
+		<testcase name="debe aislar errores para que un fallo en un observador no afecte a los demás" time="0.001848" classname="test"/>
+		<testcase name="no debe duplicar observadores si se registra el mismo nombre dos veces" time="0.000408" classname="test"/>
+		<testcase name="clear() debe eliminar todos los observadores registrados" time="0.000239" classname="test"/>
+	</testsuite>
+	<testsuite name="API-28: aviso de solicitud entrante al proveedor" time="0.027132" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="vm">
+		<testcase name="una solicitud nueva avisa como alarma al personal de la sucursal y no al cliente" time="0.003353" classname="test"/>
+		<testcase name="con técnico asignado se busca a ese técnico" time="0.000687" classname="test"/>
+		<testcase name="una cita sí le avisa a todo el personal aunque alguien esté ocupado ahora (API-75)" time="0.000538" classname="test"/>
+		<testcase name="una cita llega como aviso normal, sin alarma, con el servicio, el día y la hora (API-76)" time="0.018354" classname="test"/>
+		<testcase name="la de emergencia no avisa al crearse: avisa el despacho, también como alarma" time="0.001740" classname="test"/>
+		<testcase name="los cambios de estado al cliente siguen siendo notificaciones normales" time="0.000396" classname="test"/>
+	</testsuite>
+	<testsuite name="Recálculo de promedios al guardar una reseña (API-39)" time="0.009342" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testsuite name="recalculateForReview" time="0.004154" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="del cliente al proveedor recalcula al técnico y a la sucursal" time="0.002231" classname="test"/>
+			<testcase name="del proveedor al cliente recalcula solo al cliente" time="0.000575" classname="test"/>
+			<testcase name="sin sucursal no recalcula ninguna" time="0.000358" classname="test"/>
+		</testsuite>
+		<testsuite name="RatingObserver en el EventBus" time="0.004272" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="recalcula cuando se emite REVIEW_CREATED" time="0.001660" classname="test"/>
+			<testcase name="ignora eventos que no son de reseñas" time="0.000567" classname="test"/>
+			<testcase name="un fallo del recálculo no tumba al emisor: el bus lo cuenta como fallo" time="0.001540" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="Observadores de reportes con bitácora (API-40)" time="0.056100" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testsuite name="alta del reporte" time="0.004655" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="manda a quien reportó un acuse con el folio, guardado y en push" time="0.002937" classname="test"/>
+			<testcase name="avisa a Soporte y a quien reportó en tiempo real, con el folio" time="0.000502" classname="test"/>
+			<testcase name="no repite la bitácora que el servicio ya guardó en su transacción" time="0.000456" classname="test"/>
+		</testsuite>
+		<testsuite name="cambio de estado" time="0.046347" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="avisa con el folio cuando se resuelve" time="0.044714" classname="test"/>
+			<testcase name="sin alreadyLogged conserva el comportamiento anterior: la bitácora la guarda el observador" time="0.001291" classname="test"/>
+		</testsuite>
+		<testsuite name="comentarios en la bitácora" time="0.004250" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="un comentario de Soporte avisa a quien reportó" time="0.000761" classname="test"/>
+			<testcase name="una nota interna no avisa a nadie y solo llega a Soporte sin el texto" time="0.001416" classname="test"/>
+			<testcase name="un comentario de quien reportó llega a Soporte, sin aviso a quien reportó" time="0.001771" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="Observadores de sanciones (API-42)" time="0.028554" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testsuite name="regla automática" time="0.007348" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="evalúa la marca cuando un reporte queda resuelto" time="0.003732" classname="test"/>
+			<testcase name="no evalúa con otros estados: solo cuenta lo confirmado" time="0.000947" classname="test"/>
+			<testcase name="un fallo al evaluar no tumba al emisor: el bus lo cuenta como fallo" time="0.001817" classname="test"/>
+		</testsuite>
+		<testsuite name="avisos a la persona sancionada" time="0.020494" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+			<testcase name="una restricción temporal avisa hasta cuándo no puede crear solicitudes" time="0.017816" classname="test"/>
+			<testcase name="una baja de reputación también avisa" time="0.000689" classname="test"/>
+			<testcase name="la marca de usuario problemático es interna: no avisa a nadie" time="0.000467" classname="test"/>
+			<testcase name="al retirar una restricción avisa que ya puede crear solicitudes" time="0.000459" classname="test"/>
+			<testcase name="al retirar una marca interna no avisa" time="0.000451" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="authenticateToken" time="0.312516" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+		<testsuite name="encabezado Authorization" time="0.055485" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="sin encabezado responde 401 TOKEN_REQUIRED y no consulta la base de datos" time="0.039061" classname="test"/>
+			<testcase name="un esquema distinto de Bearer se rechaza" time="0.010117" classname="test"/>
+			<testcase name="«Bearer » sin token se rechaza" time="0.004875" classname="test"/>
+		</testsuite>
+		<testsuite name="validación del JWT" time="0.079306" disabled="0" errors="0" tests="12" failures="0" skipped="0" hostname="vm">
+			<testcase name="texto que no es un JWT" time="0.009904" classname="test"/>
+			<testcase name="firmado con otro secreto" time="0.006075" classname="test"/>
+			<testcase name="vencido" time="0.005370" classname="test"/>
+			<testcase name="emisor distinto" time="0.004967" classname="test"/>
+			<testcase name="audiencia distinta" time="0.011320" classname="test"/>
+			<testcase name="token de renovación usado como token de acceso" time="0.004810" classname="test"/>
+			<testcase name="alcance desconocido" time="0.007538" classname="test"/>
+			<testcase name="sin sub" time="0.006012" classname="test"/>
+			<testcase name="algoritmo «none» (sin firma)" time="0.005798" classname="test"/>
+			<testcase name="firma alterada" time="0.006342" classname="test"/>
+			<testcase name="payload alterado (rol elevado) con la firma original" time="0.003728" classname="test"/>
+			<testcase name="HS512 firmado con el secreto correcto también se rechaza si el emisor no coincide" time="0.003677" classname="test"/>
+		</testsuite>
+		<testsuite name="sesión y cuenta en la base de datos" time="0.118109" disabled="0" errors="0" tests="14" failures="0" skipped="0" hostname="vm">
+			<testcase name="acepta un token válido, deja req.user y llama a next()" time="0.023992" classname="test"/>
+			<testcase name="sesión inexistente → 401 INVALID_SESSION" time="0.011840" classname="test"/>
+			<testcase name="sesión revocada (cierre de sesión) → 401 INVALID_SESSION" time="0.004098" classname="test"/>
+			<testcase name="sesión vencida → 401 INVALID_SESSION" time="0.006591" classname="test"/>
+			<testcase name="el token apunta a la sesión de otro usuario → 401 INVALID_SESSION" time="0.008092" classname="test"/>
+			<testcase name="el rol de la base de datos prevalece sobre el del token" time="0.003167" classname="test"/>
+			<testcase name="cuenta «bloqueada» → 403 ACCOUNT_NOT_ACTIVE aunque el token sea válido" time="0.019500" classname="test"/>
+			<testcase name="cuenta «suspendido» → 403 ACCOUNT_NOT_ACTIVE aunque el token sea válido" time="0.008576" classname="test"/>
+			<testcase name="cuenta «inactivo» → 403 ACCOUNT_NOT_ACTIVE aunque el token sea válido" time="0.008838" classname="test"/>
+			<testcase name="cuenta «por_verificar» → 403 ACCOUNT_NOT_ACTIVE aunque el token sea válido" time="0.004101" classname="test"/>
+			<testcase name="cuenta «por_aprobar» → 403 ACCOUNT_NOT_ACTIVE aunque el token sea válido" time="0.003982" classname="test"/>
+			<testcase name="rol desactivado → 403 ACCOUNT_NOT_ACTIVE" time="0.005490" classname="test"/>
+			<testcase name="«ACTIVA» en mayúsculas también es una cuenta habilitada" time="0.004802" classname="test"/>
+			<testcase name="si la base de datos falla, el error pasa a next(error) y no se filtra en la respuesta" time="0.003674" classname="test"/>
+		</testsuite>
+		<testsuite name="proveedor en revisión (alcance supplier_application)" time="0.058725" disabled="0" errors="0" tests="10" failures="0" skipped="0" hostname="vm">
+			<testcase name="puede consultar su propia solicitud" time="0.007783" classname="test"/>
+			<testcase name="puede reemplazar un documento observado" time="0.011971" classname="test"/>
+			<testcase name="no puede usar GET /api/me" time="0.004702" classname="test"/>
+			<testcase name="no puede usar GET /api/branches/mine" time="0.005314" classname="test"/>
+			<testcase name="no puede usar POST /api/supplier-applications/me" time="0.004602" classname="test"/>
+			<testcase name="no puede usar DELETE /api/supplier-applications/me/documents/12" time="0.004240" classname="test"/>
+			<testcase name="no puede usar PUT /api/supplier-applications/me/documents/12/otro" time="0.003926" classname="test"/>
+			<testcase name="no puede usar GET /api/supplier-applications/me/otra" time="0.006001" classname="test"/>
+			<testcase name="sin el alcance en el token, una cuenta por_aprobar no entra ni a su solicitud" time="0.004957" classname="test"/>
+			<testcase name="el alcance solo sirve para proveedores: un cliente por_aprobar con alcance es rechazado" time="0.004208" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="errorHandler" time="0.015713" disabled="0" errors="0" tests="8" failures="0" skipped="0" hostname="vm">
+		<testcase name="AuthError → su estado y código" time="0.003119" classname="test"/>
+		<testcase name="ZodError → 400 VALIDATION_ERROR con el detalle por campo" time="0.007276" classname="test"/>
+		<testcase name="AppError → su estado, código y mensaje" time="0.000666" classname="test"/>
+		<testcase name="AppError con details los incluye" time="0.000825" classname="test"/>
+		<testcase name="JSON mal formado → 400 INVALID_JSON (error del cliente, no del servidor)" time="0.000508" classname="test"/>
+		<testcase name="cuerpo demasiado grande → 413 PAYLOAD_TOO_LARGE" time="0.000308" classname="test"/>
+		<testcase name="error inesperado → 500 genérico, sin mensaje interno ni traza" time="0.000682" classname="test"/>
+		<testcase name="un valor que no es Error también produce 500 genérico" time="0.000377" classname="test"/>
+	</testsuite>
+	<testsuite name="notFoundHandler" time="0.000851" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="vm">
+		<testcase name="crea un AppError 404 ROUTE_NOT_FOUND con método y ruta" time="0.000635" classname="test"/>
+	</testsuite>
+	<testsuite name="authorizeRoles" time="0.004327" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="vm">
+		<testcase name="sin usuario autenticado responde 401 AUTHENTICATION_REQUIRED" time="0.001313" classname="test"/>
+		<testcase name="un rol no permitido recibe 403 INSUFFICIENT_PERMISSIONS" time="0.000260" classname="test"/>
+		<testcase name="el rol «administrador» pasa" time="0.000319" classname="test"/>
+		<testcase name="el rol «soporte» pasa" time="0.000304" classname="test"/>
+		<testcase name="compara el rol exacto: «Administrador» o «administrador » no pasan" time="0.000316" classname="test"/>
+		<testcase name="sin roles permitidos nadie pasa" time="0.000194" classname="test"/>
+	</testsuite>
+	<testsuite name="API-43: límite de peticiones" time="0.002871" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="deja pasar hasta el máximo y frena el siguiente" time="0.000672" classname="test"/>
+		<testcase name="cada llave lleva su cuenta y la ventana vuelve a empezar al terminar" time="0.000185" classname="test"/>
+		<testcase name="responde 429 con Retry-After y cuenta por IP y correo" time="0.001062" classname="test"/>
+	</testsuite>
+	<testsuite name="API-43: cabeceras de seguridad" time="0.000791" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testcase name="pone las cabeceras básicas y la política de contenido en la API" time="0.000349" classname="test"/>
+		<testcase name="no pone la política de contenido en la documentación y sí HSTS en producción" time="0.000137" classname="test"/>
+	</testsuite>
+	<testsuite name="API-43: configuración de CORS, proxy y registros" time="0.002223" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+		<testcase name="lee la lista de orígenes y quita la diagonal final" time="0.000487" classname="test"/>
+		<testcase name="en desarrollo acepta cualquier origen si no hay lista" time="0.000250" classname="test"/>
+		<testcase name="en producción falla al arrancar sin lista o con *" time="0.000587" classname="test"/>
+		<testcase name="TRUST_PROXY acepta true, número de proxies o redes" time="0.000315" classname="test"/>
+		<testcase name="el registro guarda la ruta sin la consulta" time="0.000276" classname="test"/>
+	</testsuite>
+	<testsuite name="API-10: Foto de perfil de la cuenta (updateMyPhoto)" time="0.005078" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testcase name="pide una llave de texto o null" time="0.001741" classname="test"/>
+		<testcase name="rechaza fotos de otro usuario, documentos y rutas manipuladas (antes de tocar la base)" time="0.000786" classname="test"/>
+	</testsuite>
+	<testsuite name="API-71: una solicitud inmediata a la vez" time="0.002465" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+		<testcase name="sin solicitudes en marcha deja pedir" time="0.000717" classname="test"/>
+		<testcase name="frena con una inmediata esperando respuesta, aceptada o con el técnico en camino" time="0.000201" classname="test"/>
+		<testcase name="una emergencia esperando técnico también frena" time="0.000112" classname="test"/>
+		<testcase name="no frena si el proveedor ya la rechazó o ya venció" time="0.000212" classname="test"/>
+		<testcase name="las citas para otro momento no frenan, pero una cita que ya empezó sí" time="0.000144" classname="test"/>
+	</testsuite>
+	<testsuite name="API-55: datos congelados durante un servicio" time="0.004325" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="vm">
+		<testcase name="con la copia guardada al aceptar, se muestra la copia y no el perfil actual" time="0.001300" classname="test"/>
+		<testcase name="si al aceptar no tenía vehículo, no aparece el que registró después" time="0.000216" classname="test"/>
+		<testcase name="sin copia (solicitudes anteriores a API-55) se usan los datos actuales" time="0.000121" classname="test"/>
+		<testcase name="el error dice qué no se puede cambiar y usa 409 ACTIVE_SERVICE_LOCK" time="0.000450" classname="test"/>
+		<testcase name="el servicio está activo desde que se acepta hasta que termina o se cancela" time="0.000154" classname="test"/>
+		<testcase name="el nombre que ve la otra parte es nombre y apellido paterno" time="0.000133" classname="test"/>
+	</testsuite>
+	<testsuite name="API-52: tablero del panel de administración" time="0.002713" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="trae todos los estados aunque no haya servicios en alguno" time="0.001336" classname="test"/>
+		<testcase name="en_curso es el nombre anterior de en_camino y se suma ahí" time="0.000190" classname="test"/>
+		<testcase name="sin servicios todo va en cero" time="0.000188" classname="test"/>
+	</testsuite>
+	<testsuite name="API-45: agenda del proveedor" time="0.030093" disabled="0" errors="0" tests="14" failures="0" skipped="0" hostname="vm">
+		<testcase name="el día local de Torreón va de las 06:00 UTC a las 06:00 UTC del día siguiente" time="0.016197" classname="test"/>
+		<testcase name="una cita cuenta el día local en que empieza, aunque en UTC ya sea el siguiente" time="0.001487" classname="test"/>
+		<testcase name="cada día trae el horario de la sucursal de ese día de la semana" time="0.002252" classname="test"/>
+		<testcase name="las citas salen en orden y una pendiente avisa que hay que responderla" time="0.000928" classname="test"/>
+		<testcase name="unas vacaciones aparecen en cada día que tocan" time="0.003066" classname="test"/>
+		<testcase name="las citas guardadas sin fin duran lo que su categoría, o una hora" time="0.000286" classname="test"/>
+		<testcase name="sin fecha, la agenda empieza hoy en Torreón" time="0.000961" classname="test"/>
+		<testcase name="days va de 1 a 31" time="0.000337" classname="test"/>
+		<testcase name="crear un bloqueo pide inicio, fin y un motivo válido" time="0.000617" classname="test"/>
+		<testcase name="editar un bloqueo acepta solo lo que cambia, pero no cambiar de técnico" time="0.000482" classname="test"/>
+		<testcase name="API-67: el técnico escribe el motivo y la lista queda opcional" time="0.000538" classname="test"/>
+		<testcase name="un bloqueo termina después de empezar, no ya pasado y dura hasta 60 días" time="0.000472" classname="test"/>
+		<testcase name="un bloqueo no se encima con otro bloqueo" time="0.000249" classname="test"/>
+		<testcase name="con citas en ese horario responde 409 con la lista para atenderlas" time="0.000270" classname="test"/>
+	</testsuite>
+	<testsuite name="API-76: día y hora de la cita en el aviso" time="0.015952" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testcase name="se escribe en la hora local de la sucursal" time="0.014548" classname="test"/>
+		<testcase name="respeta el cambio de día por la zona horaria" time="0.000486" classname="test"/>
+	</testsuite>
+	<testsuite name="API-78: recordatorio una hora antes de la cita" time="0.017744" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="toca dentro de la última hora antes de la cita, una sola vez" time="0.000755" classname="test"/>
+		<testcase name="no toca si ya pasó la hora, si no es cita o si no está aprobada o ya empezó" time="0.000187" classname="test"/>
+		<testcase name="avisa al cliente y al técnico, en el canal de citas" time="0.015780" classname="test"/>
+	</testsuite>
+	<testsuite name="freeSlots (API-80)" time="0.011653" disabled="0" errors="0" tests="8" failures="0" skipped="0" hostname="vm">
+		<testcase name="ofrece cada 30 minutos los horarios que caben completos en el horario" time="0.008941" classname="test"/>
+		<testcase name="omite los horarios que ya pasaron" time="0.000206" classname="test"/>
+		<testcase name="quita los horarios que se enciman con una cita del único técnico" time="0.000265" classname="test"/>
+		<testcase name="usa la duración de la categoría si la cita no guarda su fin" time="0.000233" classname="test"/>
+		<testcase name="quita los horarios de un bloqueo" time="0.000230" classname="test"/>
+		<testcase name="con otro técnico libre el horario sigue disponible" time="0.000184" classname="test"/>
+		<testcase name="junta los tramos del día y no repite horarios" time="0.000240" classname="test"/>
+		<testcase name="sin técnicos no hay horarios" time="0.000203" classname="test"/>
+	</testsuite>
+	<testsuite name="parseAvailabilityDays (API-80)" time="0.002392" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="sin valor usa 14 días" time="0.000314" classname="test"/>
+		<testcase name="acepta de 1 a 31" time="0.000337" classname="test"/>
+		<testcase name="rechaza valores fuera de rango o que no son enteros" time="0.000137" classname="test"/>
+	</testsuite>
+	<testsuite name="API-77: la cita se empieza desde una hora antes" time="0.016186" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="antes de la hora previa no se puede; desde ahí sí" time="0.000704" classname="test"/>
+		<testcase name="una solicitud sin cita se empieza cuando sea" time="0.000132" classname="test"/>
+		<testcase name="el mensaje dice el día de la cita y desde qué hora" time="0.014392" classname="test"/>
+	</testsuite>
+	<testsuite name="auth.service" time="0.323977" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testsuite name="login" time="0.197013" disabled="0" errors="0" tests="26" failures="0" skipped="0" hostname="vm">
+			<testcase name="con credenciales correctas devuelve usuario y tokens, y guarda la sesión" time="0.059972" classname="test"/>
+			<testcase name="el access token lleva sub, rol, sid, tipo, emisor y audiencia correctos" time="0.007696" classname="test"/>
+			<testcase name="el refresh token se firma con otro secreto y dura 7 días" time="0.006330" classname="test"/>
+			<testcase name="en la base solo se guarda el hash del refresh token, nunca el token" time="0.005518" classname="test"/>
+			<testcase name="cada inicio de sesión crea una sesión distinta" time="0.007473" classname="test"/>
+			<testcase name="reinicia el contador de intentos fallidos al acertar" time="0.004844" classname="test"/>
+			<testcase name="rechaza entradas vacías o de tipo incorrecto: [&amp;quot;&amp;quot;,&amp;quot;x&amp;quot;]" time="0.000832" classname="test"/>
+			<testcase name="rechaza entradas vacías o de tipo incorrecto: [&amp;quot;   &amp;quot;,&amp;quot;x&amp;quot;]" time="0.000369" classname="test"/>
+			<testcase name="rechaza entradas vacías o de tipo incorrecto: [&amp;quot;a@b.c&amp;quot;,&amp;quot;&amp;quot;]" time="0.000342" classname="test"/>
+			<testcase name="rechaza entradas vacías o de tipo incorrecto: [null,&amp;quot;x&amp;quot;]" time="0.000335" classname="test"/>
+			<testcase name="rechaza entradas vacías o de tipo incorrecto: [&amp;quot;a@b.c&amp;quot;,null]" time="0.002587" classname="test"/>
+			<testcase name="rechaza entradas vacías o de tipo incorrecto: [123,&amp;quot;x&amp;quot;]" time="0.000222" classname="test"/>
+			<testcase name="rechaza entradas vacías o de tipo incorrecto: [{&amp;quot;$ne&amp;quot;:null},&amp;quot;x&amp;quot;]" time="0.000181" classname="test"/>
+			<testcase name="un correo inexistente recibe el mismo error que una contraseña incorrecta" time="0.009639" classname="test"/>
+			<testcase name="cada contraseña incorrecta suma un intento fallido" time="0.013723" classname="test"/>
+			<testcase name="al quinto intento fallido bloquea la cuenta 15 minutos" time="0.014963" classname="test"/>
+			<testcase name="con la cuenta bloqueada ni la contraseña correcta entra" time="0.003193" classname="test"/>
+			<testcase name="un bloqueo ya vencido se limpia y permite entrar" time="0.004886" classname="test"/>
+			<testcase name="cuenta «por_verificar» → 403 ACCOUNT_NOT_ACTIVE (con contraseña correcta)" time="0.008182" classname="test"/>
+			<testcase name="cuenta «bloqueada» → 403 ACCOUNT_NOT_ACTIVE (con contraseña correcta)" time="0.015014" classname="test"/>
+			<testcase name="cuenta «suspendido» → 403 ACCOUNT_NOT_ACTIVE (con contraseña correcta)" time="0.004718" classname="test"/>
+			<testcase name="cuenta «inactivo» → 403 ACCOUNT_NOT_ACTIVE (con contraseña correcta)" time="0.004196" classname="test"/>
+			<testcase name="rol desactivado → 403 ROLE_INACTIVE" time="0.004302" classname="test"/>
+			<testcase name="un cliente por_aprobar no puede iniciar sesión" time="0.004250" classname="test"/>
+			<testcase name="un proveedor por_aprobar recibe tokens con alcance limitado supplier_application" time="0.006046" classname="test"/>
+			<testcase name="no expone el hash de la contraseña en la respuesta" time="0.004798" classname="test"/>
+		</testsuite>
+		<testsuite name="refreshSession" time="0.081537" disabled="0" errors="0" tests="13" failures="0" skipped="0" hostname="vm">
+			<testcase name="devuelve tokens nuevos y rota el hash guardado" time="0.009472" classname="test"/>
+			<testcase name="el refresh token anterior deja de servir (rotación)" time="0.006371" classname="test"/>
+			<testcase name="dos refresh tokens emitidos en el mismo segundo son distintos (jti único)" time="0.010790" classname="test"/>
+			<testcase name="el nuevo refresh token sí sirve" time="0.005689" classname="test"/>
+			<testcase name="un access token no se acepta como refresh token" time="0.004922" classname="test"/>
+			<testcase name="un refresh token ajeno o falsificado se rechaza" time="0.000656" classname="test"/>
+			<testcase name="un refresh token vencido se rechaza" time="0.016584" classname="test"/>
+			<testcase name="con la sesión revocada no se puede renovar" time="0.004837" classname="test"/>
+			<testcase name="con la sesión vencida en la base no se puede renovar" time="0.005071" classname="test"/>
+			<testcase name="si la cuenta se bloquea después del login, la renovación falla" time="0.004611" classname="test"/>
+			<testcase name="si otra petición ya rotó el token, la actualización condicionada falla (carrera)" time="0.005102" classname="test"/>
+			<testcase name="rechaza un token vacío con 400" time="0.000291" classname="test"/>
+			<testcase name="conserva el alcance limitado del proveedor en revisión" time="0.006318" classname="test"/>
+		</testsuite>
+		<testsuite name="logout" time="0.044853" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+			<testcase name="revoca la sesión del refresh token" time="0.009206" classname="test"/>
+			<testcase name="tras cerrar sesión el refresh token ya no renueva" time="0.005130" classname="test"/>
+			<testcase name="un refresh token inválido o un access token no cierran nada" time="0.014942" classname="test"/>
+			<testcase name="cerrar una sesión no afecta a las demás sesiones del mismo usuario" time="0.014921" classname="test"/>
+			<testcase name="rechaza un token vacío con 400" time="0.000294" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="API-59: alta de empleados" time="0.001553" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="vm">
+		<testcase name="el dueño da de alta a cualquiera; el gerente solo técnicos" time="0.000658" classname="test"/>
+	</testsuite>
+	<testsuite name="API-59: baja de empleados" time="0.001177" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+		<testcase name="el dueño da de baja técnicos y gerentes sin servicios abiertos" time="0.000354" classname="test"/>
+		<testcase name="nadie se da de baja a sí mismo ni al dueño" time="0.000146" classname="test"/>
+		<testcase name="el gerente solo da de baja técnicos" time="0.000194" classname="test"/>
+		<testcase name="con servicios abiertos no se puede, y dice cuáles" time="0.000234" classname="test"/>
+	</testsuite>
+	<testsuite name="API-59: cambio de sucursal" time="0.001225" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="solo el dueño, a otra de sus sucursales y sin servicios abiertos" time="0.000342" classname="test"/>
+		<testcase name="lee branch_id del cuerpo como texto o número" time="0.000381" classname="test"/>
+		<testcase name="API-64: el proveedor independiente no da de alta empleados" time="0.000206" classname="test"/>
+	</testsuite>
+	<testsuite name="API-21: Ficha Pública del Proveedor" time="0.004131" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="vm">
+		<testsuite name="Controlador de Ficha Pública (branchPublicController)" time="0.002837" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="es un endpoint público accesible sin token de autenticación (req.user no requerido)" time="0.001416" classname="test"/>
+			<testcase name="devuelve rating_avg en 0 y reviews_count en 0 cuando no hay reseñas registradas" time="0.000314" classname="test"/>
+			<testcase name="propaga error a next() si la sucursal no existe" time="0.000281" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="validación del chat por solicitud (API-35)" time="0.009829" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+		<testsuite name="parseSendMessageInput" time="0.007120" disabled="0" errors="0" tests="10" failures="0" skipped="0" hostname="vm">
+			<testcase name="acepta solo texto y recorta espacios" time="0.001660" classname="test"/>
+			<testcase name="acepta solo fotos, sin texto" time="0.000365" classname="test"/>
+			<testcase name="acepta la respuesta a otro mensaje" time="0.000197" classname="test"/>
+			<testcase name="normaliza el client_uuid a minúsculas" time="0.000130" classname="test"/>
+			<testcase name="rechaza un mensaje sin texto ni fotos" time="0.000609" classname="test"/>
+			<testcase name="exige un client_uuid válido" time="0.000183" classname="test"/>
+			<testcase name="rechaza textos de más de 2000 caracteres" time="0.000327" classname="test"/>
+			<testcase name="limita a 5 fotos y rechaza llaves repetidas o vacías" time="0.000236" classname="test"/>
+			<testcase name="rechaza campos desconocidos y reply_to_id inválido" time="0.001864" classname="test"/>
+			<testcase name="rechaza cuerpos que no son objetos" time="0.000366" classname="test"/>
+		</testsuite>
+		<testsuite name="parseMarkReadInput" time="0.000613" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="permite marcar todo sin cuerpo" time="0.000308" classname="test"/>
+			<testcase name="acepta up_to_message_id y rechaza valores inválidos" time="0.000184" classname="test"/>
+		</testsuite>
+		<testsuite name="parseChatPageQuery" time="0.000793" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="usa 30 mensajes por defecto" time="0.000204" classname="test"/>
+			<testcase name="acepta limit, before y after válidos" time="0.000106" classname="test"/>
+			<testcase name="rechaza limit fuera de rango y before junto con after" time="0.000350" classname="test"/>
+		</testsuite>
+		<testsuite name="chatPreview" time="0.000549" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="devuelve el texto o lo recorta a 100 caracteres" time="0.000336" classname="test"/>
+			<testcase name="describe los mensajes que solo traen fotos" time="0.000100" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="historial de servicios del cliente (API-48)" time="0.016174" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+		<testsuite name="parseHistoryQuery" time="0.005853" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+			<testcase name="usa página 1 y 20 por página, sin filtro de estado" time="0.002528" classname="test"/>
+			<testcase name="filtra solo citas o solo inmediatas (API-79)" time="0.000591" classname="test"/>
+			<testcase name="acepta uno o varios estados, sin repetir" time="0.000525" classname="test"/>
+			<testcase name="rechaza estados y paginación inválidos" time="0.000255" classname="test"/>
+			<testcase name="acepta página y límite válidos" time="0.000951" classname="test"/>
+		</testsuite>
+		<testsuite name="estados" time="0.005518" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="en_camino incluye los registros antiguos en_curso" time="0.004284" classname="test"/>
+			<testcase name="en_curso se muestra como en_camino" time="0.000177" classname="test"/>
+			<testcase name="cada estado tiene su etapa para el banner" time="0.000320" classname="test"/>
+		</testsuite>
+		<testsuite name="servicio en curso" time="0.001978" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="vm">
+			<testcase name="cuenta como en curso lo pendiente, asignado, en camino y en el lugar" time="0.000311" classname="test"/>
+			<testcase name="elige el más avanzado: llegado, en camino, aceptada y pendiente" time="0.000390" classname="test"/>
+			<testcase name="a igual avance, el más reciente" time="0.000129" classname="test"/>
+			<testcase name="un en_curso antiguo pesa igual que en_camino" time="0.000207" classname="test"/>
+			<testcase name="sin servicios activos devuelve null y no usa los terminados" time="0.000108" classname="test"/>
+			<testcase name="el seguimiento y el chat dependen del estado" time="0.000196" classname="test"/>
+			<testcase name="API-72: el chat sigue abierto 48 horas después de terminar" time="0.000120" classname="test"/>
+		</testsuite>
+		<testsuite name="paymentStatus" time="0.000880" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="vm">
+			<testcase name="pagado cuando lo confirmado cubre el total" time="0.000281" classname="test"/>
+			<testcase name="parcial cuando hay pagos pero falta saldo" time="0.000081" classname="test"/>
+			<testcase name="por confirmar cuando el cliente registró un pago que el proveedor no confirma" time="0.000151" classname="test"/>
+			<testcase name="sin pago cuando aún no hay nada" time="0.000082" classname="test"/>
+			<testcase name="cancelado o expirado no tiene pago que cobrar" time="0.000066" classname="test"/>
+			<testcase name="un total en cero no cuenta como pagado" time="0.000063" classname="test"/>
+		</testsuite>
+		<testsuite name="visibleCost" time="0.000533" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="finalizada: el total que se fijó al terminar" time="0.000147" classname="test"/>
+			<testcase name="finalizada sin total guardado usa el estimado" time="0.000097" classname="test"/>
+			<testcase name="en curso o pendiente: el estimado" time="0.000065" classname="test"/>
+			<testcase name="cancelada o expirada: no se cobra" time="0.000061" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="API-69: adeudos por páginas" time="0.002539" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testcase name="regresa la página pedida y cuántas hay" time="0.001259" classname="test"/>
+		<testcase name="después de la última o sin adeudos regresa una lista vacía" time="0.000206" classname="test"/>
+	</testsuite>
+	<testsuite name="Plantillas y Servicio de Correos Electrónicos (API-17)" time="0.008896" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="vm">
+		<testsuite name="escapeHtml (Seguridad XSS en plantillas)" time="0.001907" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="debe escapar caracteres peligrosos como &lt;, >, &amp;, &amp;quot;, y '" time="0.000959" classname="test"/>
+			<testcase name="debe manejar cadenas vacías sin lanzar excepción" time="0.000319" classname="test"/>
+		</testsuite>
+		<testsuite name="1. Verificación de correo (Sprint 1)" time="0.001557" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="debe maquetar el código de verificación con expiración correcta" time="0.000587" classname="test"/>
+			<testcase name="debe enviar el correo de verificación vía emisor configurado" time="0.000645" classname="test"/>
+		</testsuite>
+		<testsuite name="2. Recuperación de contraseña (API-17)" time="0.001313" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="debe maquetar el correo de recuperación con código de 6 dígitos" time="0.000466" classname="test"/>
+			<testcase name="debe maquetar el correo con enlace directo para restablecer contraseña" time="0.000233" classname="test"/>
+			<testcase name="debe enviar el correo de recuperación a través del emisor" time="0.000335" classname="test"/>
+		</testsuite>
+		<testsuite name="3. Solicitud de proveedor recibida (API-17)" time="0.000834" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="debe maquetar el correo de confirmación de solicitud con folio y datos del negocio" time="0.000330" classname="test"/>
+			<testcase name="debe enviar el correo de solicitud recibida mediante el emisor" time="0.000375" classname="test"/>
+		</testsuite>
+		<testsuite name="4. Resultado de la verificación (API-17)" time="0.001546" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="debe maquetar el resultado APROBADO con felicitación e instrucciones del portal" time="0.000537" classname="test"/>
+			<testcase name="debe maquetar el resultado RECHAZADO con las observaciones y motivos" time="0.000214" classname="test"/>
+			<testcase name="debe maquetar el resultado DOCUMENTACIÓN INCOMPLETA con lista de documentos faltantes" time="0.000366" classname="test"/>
+			<testcase name="debe despachar el correo de resultado de verificación mediante sendSupplierVerificationResultEmail" time="0.000259" classname="test"/>
+		</testsuite>
+		<testsuite name="Control de errores en el emisor de correos" time="0.000752" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="vm">
+			<testcase name="debe lanzar un error cuando el emisor reporta una falla" time="0.000668" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="API-57: cifrado de campos" time="0.005581" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+		<testcase name="cifra y descifra; el mismo valor sale distinto cada vez" time="0.002547" classname="test"/>
+		<testcase name="el índice ciego es siempre el mismo para el mismo valor y depende de la llave" time="0.000790" classname="test"/>
+		<testcase name="una llave equivocada o un valor alterado no se descifran" time="0.000842" classname="test"/>
+		<testcase name="la llave es obligatoria en producción y debe ser larga" time="0.000422" classname="test"/>
+	</testsuite>
+	<testsuite name="API-57: RFC e identificación fiscal" time="0.003056" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="normaliza sin espacios y en mayúsculas" time="0.000242" classname="test"/>
+		<testcase name="guarda cifrado con su índice y se lee igual, aunque venga escrito distinto" time="0.001366" classname="test"/>
+		<testcase name="sin valor no guarda nada, y lo de antes de cifrar se lee tal cual" time="0.001033" classname="test"/>
+	</testsuite>
+	<testsuite name="API-24: Algoritmo de Emparejamiento" time="0.007254" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+		<testsuite name="Cálculo de Desglose y Puntuación (calculateCandidateScore)" time="0.002601" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+			<testcase name="otorga bonificación máxima de 100 a técnicos independientes y 50 a empresas" time="0.000917" classname="test"/>
+			<testcase name="evalúa la cercanía de forma proporcional (a menor distancia, mayor puntaje)" time="0.000320" classname="test"/>
+			<testcase name="evalúa la disponibilidad real: Redis (100) > Abierto (75) > Cerrado (10)" time="0.000207" classname="test"/>
+			<testcase name="asigna 70 puntos neutros de calificación a técnicos nuevos sin reseñas" time="0.000229" classname="test"/>
+			<testcase name="evalúa el precio base favoreciendo cotizaciones accesibles" time="0.000149" classname="test"/>
+		</testsuite>
+		<testsuite name="Ordenamiento de Candidatos (rankCandidates)" time="0.000915" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="prioriza a técnicos independientes cercanos sobre empresas lejanas" time="0.000437" classname="test"/>
+			<testcase name="desempata por menor distancia cuando las puntuaciones son idénticas" time="0.000170" classname="test"/>
+		</testsuite>
+		<testsuite name="Integración con Búsqueda de Sucursales (rankBranchesForSearch)" time="0.000548" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="vm">
+			<testcase name="ordena la lista de sucursales devuelta por la búsqueda aplicando el algoritmo de matching" time="0.000386" classname="test"/>
+		</testsuite>
+		<testsuite name="Botón de Emergencia (findAndRankEmergencyTechnicians)" time="0.002454" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="devuelve lista vacía cuando no hay técnicos activos en Redis dentro del radio" time="0.001793" classname="test"/>
+			<testcase name="maneja de forma segura radios personalizados y categorías inexistentes" time="0.000447" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="Recuperación de contraseña (API-9)" time="4.130881" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testsuite name="solicitar el código" time="0.106212" disabled="0" errors="0" tests="17" failures="0" skipped="0" hostname="vm">
+			<testcase name="para un correo registrado envía un correo con un código de 6 dígitos" time="0.034885" classname="test"/>
+			<testcase name="para un correo NO registrado responde igual y no envía nada (sin enumeración de cuentas)" time="0.004875" classname="test"/>
+			<testcase name="guarda en Redis solo el hash del código, nunca el código" time="0.004168" classname="test"/>
+			<testcase name="las llaves de Redis no contienen el correo en claro" time="0.004006" classname="test"/>
+			<testcase name="una segunda solicitud dentro del minuto no manda otro correo" time="0.003379" classname="test"/>
+			<testcase name="normaliza mayúsculas y espacios del correo" time="0.003024" classname="test"/>
+			<testcase name="rechaza un correo inválido: &amp;quot;&amp;quot;" time="0.003588" classname="test"/>
+			<testcase name="rechaza un correo inválido: &amp;quot;   &amp;quot;" time="0.002999" classname="test"/>
+			<testcase name="rechaza un correo inválido: &amp;quot;sin-arroba&amp;quot;" time="0.003527" classname="test"/>
+			<testcase name="rechaza un correo inválido: &amp;quot;a@b&amp;quot;" time="0.006336" classname="test"/>
+			<testcase name="rechaza un correo inválido: &amp;quot;a b@c.com&amp;quot;" time="0.002908" classname="test"/>
+			<testcase name="rechaza un correo inválido: &amp;quot;xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@a.com&amp;quot;" time="0.002981" classname="test"/>
+			<testcase name="rechaza un correo inválido: 42" time="0.004687" classname="test"/>
+			<testcase name="rechaza un correo inválido: null" time="0.002835" classname="test"/>
+			<testcase name="rechaza un correo inválido: undefined" time="0.005108" classname="test"/>
+			<testcase name="con Redis caído responde 503 RECOVERY_SERVICE_UNAVAILABLE" time="0.007098" classname="test"/>
+			<testcase name="si falla el envío del correo limpia el código y avisa con 503" time="0.007655" classname="test"/>
+		</testsuite>
+		<testsuite name="restablecer la contraseña" time="4.024039" disabled="0" errors="0" tests="28" failures="0" skipped="0" hostname="vm">
+			<testcase name="con el código correcto cambia la contraseña" time="1.231668" classname="test"/>
+			<testcase name="guarda la contraseña nueva con bcrypt, no en claro" time="0.374599" classname="test"/>
+			<testcase name="revoca todas las sesiones abiertas del usuario" time="0.384797" classname="test"/>
+			<testcase name="también quita el bloqueo por intentos fallidos" time="0.389950" classname="test"/>
+			<testcase name="el código es de un solo uso" time="0.419364" classname="test"/>
+			<testcase name="libera el bloqueo de concurrencia al terminar" time="0.390718" classname="test"/>
+			<testcase name="un código incorrecto se rechaza y no cambia la contraseña" time="0.006906" classname="test"/>
+			<testcase name="un código que expiró se rechaza" time="0.004229" classname="test"/>
+			<testcase name="sin haber pedido un código no se puede restablecer" time="0.008144" classname="test"/>
+			<testcase name="al quinto intento fallido bloquea el código aunque después se acierte" time="0.006109" classname="test"/>
+			<testcase name="un código emitido para una cuenta no sirve para otra" time="0.004999" classname="test"/>
+			<testcase name="el código debe ser de exactamente 6 dígitos: &amp;quot;12345&amp;quot;" time="0.002810" classname="test"/>
+			<testcase name="el código debe ser de exactamente 6 dígitos: &amp;quot;1234567&amp;quot;" time="0.002534" classname="test"/>
+			<testcase name="el código debe ser de exactamente 6 dígitos: &amp;quot;abcdef&amp;quot;" time="0.002366" classname="test"/>
+			<testcase name="el código debe ser de exactamente 6 dígitos: &amp;quot;12 345&amp;quot;" time="0.002488" classname="test"/>
+			<testcase name="el código debe ser de exactamente 6 dígitos: &amp;quot;١٢٣٤٥٦&amp;quot;" time="0.002712" classname="test"/>
+			<testcase name="el código debe ser de exactamente 6 dígitos: &amp;quot;&amp;quot;" time="0.002631" classname="test"/>
+			<testcase name="el código debe ser de exactamente 6 dígitos: 123456" time="0.002622" classname="test"/>
+			<testcase name="el código debe ser de exactamente 6 dígitos: null" time="0.002633" classname="test"/>
+			<testcase name="rechaza una contraseña muy corta (7)" time="0.002658" classname="test"/>
+			<testcase name="rechaza una contraseña más de 72 bytes" time="0.002548" classname="test"/>
+			<testcase name="rechaza una contraseña más de 72 bytes con caracteres multibyte" time="0.002558" classname="test"/>
+			<testcase name="rechaza una contraseña no es texto" time="0.002247" classname="test"/>
+			<testcase name="acepta una contraseña de exactamente 72 bytes" time="0.747103" classname="test"/>
+			<testcase name="no permite reutilizar la contraseña actual" time="0.009457" classname="test"/>
+			<testcase name="rechaza una segunda solicitud simultánea con 409 RECOVERY_IN_PROGRESS" time="0.003173" classname="test"/>
+			<testcase name="un registro corrupto en Redis se descarta" time="0.006554" classname="test"/>
+			<testcase name="con Redis caído responde 503" time="0.003276" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="API-20: Reglas de Visibilidad de Documentos y Certificados" time="0.004241" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testsuite name="Patrón de documentos no publicables (NON_PUBLISHABLE_DOC_PATTERN)" time="0.002134" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="detecta y bloquea documentos de identidad oficial" time="0.000995" classname="test"/>
+			<testcase name="detecta y bloquea comprobantes de domicilio y fiscales" time="0.000144" classname="test"/>
+			<testcase name="detecta y bloquea documentos legales sensibles" time="0.000113" classname="test"/>
+			<testcase name="permite certificados y diplomas técnicos de capacitación" time="0.000182" classname="test"/>
+		</testsuite>
+		<testsuite name="Controlador de Visibilidad de Documentos" time="0.001447" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="rechaza con 401 si el usuario no ha iniciado sesión" time="0.000437" classname="test"/>
+			<testcase name="rechaza con 400 si is_public no es un booleano" time="0.000728" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="API-20: Portafolio de Trabajos (portfolioService)" time="0.002391" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+		<testcase name="rechaza crear trabajo sin título o con título en blanco" time="0.000900" classname="test"/>
+		<testcase name="rechaza fotos que no subió quien registra el trabajo (antes de tocar la base)" time="0.000268" classname="test"/>
+		<testcase name="rechaza crear trabajo con más de 10 fotos" time="0.000380" classname="test"/>
+		<testcase name="rechaza crear trabajo si una foto no tiene file_key válido" time="0.000551" classname="test"/>
+	</testsuite>
+	<testsuite name="ANDROID-8: Fotos del portafolio (assertPortfolioMediaKey)" time="0.000867" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testcase name="acepta fotos y evidencias subidas por quien registra el trabajo" time="0.000386" classname="test"/>
+		<testcase name="rechaza archivos de otra persona, documentos y rutas manipuladas" time="0.000367" classname="test"/>
+	</testsuite>
+	<testsuite name="ANDROID-8: Agregar fotos a un trabajo (portfolioService.addMediaToWork)" time="0.000748" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testcase name="pide al menos una foto" time="0.000407" classname="test"/>
+		<testcase name="rechaza fotos que no subió quien las agrega (antes de tocar la base)" time="0.000191" classname="test"/>
+	</testsuite>
+	<testsuite name="ANDROID-8: Certificados que puede subir un proveedor aprobado" time="0.000401" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="permite certificaciones y títulos técnicos" time="0.000145" classname="test"/>
+		<testcase name="no permite documentos obligatorios, de identidad ni antecedentes" time="0.000077" classname="test"/>
+		<testcase name="respeta el tipo de proveedor y los tipos inactivos" time="0.000084" classname="test"/>
+	</testsuite>
+	<testsuite name="API-20: Categorías de Sucursal (portfolioService.updateBranchCategories)" time="0.000981" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="rechaza lista de categorías vacía" time="0.000471" classname="test"/>
+		<testcase name="rechaza categoría con base_price inválido o negativo" time="0.000185" classname="test"/>
+		<testcase name="rechaza categoría con base_price no numérico" time="0.000216" classname="test"/>
+	</testsuite>
+	<testsuite name="API-20: Perfil y Vehículo del Empleado (employeeProfileService)" time="0.003222" disabled="0" errors="0" tests="8" failures="0" skipped="0" hostname="vm">
+		<testcase name="acepta como foto una imagen subida por el empleado o por quien edita su perfil" time="0.000264" classname="test"/>
+		<testcase name="rechaza como foto archivos de otra categoría, de otro usuario o con rutas raras" time="0.000388" classname="test"/>
+		<testcase name="rechaza biografía de empleado que excede 1000 caracteres" time="0.000383" classname="test"/>
+		<testcase name="rechaza registro de vehículo con campos obligatorios faltantes" time="0.000334" classname="test"/>
+		<testcase name="controlador getMyEmployeeProfile rechaza si no hay usuario autenticado" time="0.000174" classname="test"/>
+		<testcase name="controlador updateEmployeeProfile rechaza si no hay usuario autenticado" time="0.000216" classname="test"/>
+		<testcase name="controlador updateEmployeeVehicle rechaza si no hay usuario autenticado" time="0.000194" classname="test"/>
+		<testcase name="controlador deleteEmployeeVehicle rechaza si no hay usuario autenticado" time="0.000180" classname="test"/>
+	</testsuite>
+	<testsuite name="API-46: ingresos del proveedor" time="0.004820" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="branch_id debe ser un identificador" time="0.001326" classname="test"/>
+		<testcase name="page y limit se validan antes de consultar" time="0.001091" classname="test"/>
+		<testcase name="un técnico no administra sucursales: debe indicar branch_id" time="0.000351" classname="test"/>
+	</testsuite>
+	<testsuite name="API-44: estadísticas del proveedor" time="0.021210" disabled="0" errors="0" tests="10" failures="0" skipped="0" hostname="vm">
+		<testcase name="sin fechas son los últimos 30 días hasta hoy en Torreón" time="0.015805" classname="test"/>
+		<testcase name="con un solo día, from y to son el mismo; con una sola fecha se completan 30 días" time="0.000978" classname="test"/>
+		<testcase name="rechaza fechas inválidas, al revés o de más de un año" time="0.001294" classname="test"/>
+		<testcase name="en una solicitud normal el tiempo de respuesta se mide desde que el cliente la creó" time="0.000299" classname="test"/>
+		<testcase name="en una emergencia se mide desde que le llegó el aviso" time="0.000127" classname="test"/>
+		<testcase name="una vencida no tiene tiempo de respuesta" time="0.000234" classname="test"/>
+		<testcase name="el porcentaje de aceptación cuenta las vencidas como no aceptadas" time="0.000145" classname="test"/>
+		<testcase name="de los registros de respuesta cuenta rechazos y vencidas" time="0.000287" classname="test"/>
+		<testcase name="una aceptada se mide desde el aviso si era emergencia, o desde que se creó" time="0.000316" classname="test"/>
+		<testcase name="la calificación lleva un decimal y es null sin reseñas" time="0.000364" classname="test"/>
+	</testsuite>
+	<testsuite name="API-47: servicios recomendados" time="0.004036" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+		<testcase name="no repite negocio aunque tenga varios servicios bien calificados" time="0.001418" classname="test"/>
+		<testcase name="primero varía los servicios: no son ocho plomeros" time="0.000195" classname="test"/>
+		<testcase name="si faltan, completa con los mejores aunque repitan servicio, en el orden del emparejamiento" time="0.000221" classname="test"/>
+		<testcase name="sin candidatos no recomienda nada" time="0.000228" classname="test"/>
+		<testcase name="pide las coordenadas del cliente; radio y cuántos tienen límite" time="0.000752" classname="test"/>
+	</testsuite>
+	<testsuite name="Registro de cliente: validación de entradas" time="0.015242" disabled="0" errors="0" tests="23" failures="1" skipped="1" hostname="vm">
+		<testcase name="no consulta la base de datos si los datos no son válidos" time="0.002501" classname="test"/>
+		<testcase name="exige «email» como texto" time="0.000861" classname="test"/>
+		<testcase name="exige «password» como texto" time="0.000570" classname="test"/>
+		<testcase name="exige «name» como texto" time="0.000777" classname="test"/>
+		<testcase name="exige «lastname_p» como texto" time="0.000340" classname="test"/>
+		<testcase name="los campos opcionales, si vienen, deben ser texto" time="0.000325" classname="test"/>
+		<testcase name="rechaza el correo «sin-arroba»" time="0.000290" classname="test"/>
+		<testcase name="rechaza el correo «a@b»" time="0.000257" classname="test"/>
+		<testcase name="rechaza el correo «@fixora.test»" time="0.000399" classname="test"/>
+		<testcase name="rechaza el correo «a b@fixora.test»" time="0.000536" classname="test"/>
+		<testcase name="rechaza el correo «xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx»" time="0.000199" classname="test"/>
+		<testcase name="rechaza contraseñas de menos de 8 caracteres" time="0.000260" classname="test"/>
+		<testcase name="rechaza contraseñas de más de 72 bytes (límite de bcrypt), también con multibyte" time="0.000372" classname="test"/>
+		<testcase name="rechaza nombre y apellido vacíos o demasiado largos" time="0.000420" classname="test"/>
+		<testcase name="rechaza un teléfono de más de 30 caracteres" time="0.001165" classname="test"/>
+		<testcase name="rechaza la fecha de nacimiento «31/12/1990»" time="0.000437" classname="test"/>
+		<testcase name="rechaza la fecha de nacimiento «1990-13-01»" time="0.000244" classname="test"/>
+		<testcase name="rechaza la fecha de nacimiento «1990-02-30»" time="0.000275" classname="test"/>
+		<testcase name="rechaza la fecha de nacimiento «ayer»" time="0.000228" classname="test"/>
+		<testcase name="rechaza la fecha de nacimiento «1990-1-1»" time="0.000168" classname="test"/>
+		<testcase name="rechaza una fecha de nacimiento futura" time="0.001858" classname="test" failure="Expected values to be strictly equal:500 !== 400">
+			<skipped type="todo" message="La API acepta fechas de nacimiento futuras (hallazgo H-01)"/>
+			<failure type="testCodeFailure" message="Expected values to be strictly equal:500 !== 400">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
+
+500 !== 400
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  500 !== 400
+  
+      at Object.&lt;anonymous> (file:///home/claude/work/src/services/__tests__/registration-validation.test.ts:19:12)
+      at expectedException (node:assert:576:17)
+      at expectsError (node:assert:701:21)
+      at Function.rejects (node:assert:767:3)
+      at async rejects (file:///home/claude/work/src/services/__tests__/registration-validation.test.ts:17:3)
+      at async TestContext.&lt;anonymous> (file:///home/claude/work/src/services/__tests__/registration-validation.test.ts:100:7)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 400,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+			</failure>
+		</testcase>
+		<testcase name="un correo ya registrado responde 409 EMAIL_ALREADY_REGISTERED" time="0.000430" classname="test"/>
+		<testcase name="si el rol cliente no existe responde 500 CLIENT_ROLE_NOT_FOUND" time="0.000424" classname="test"/>
+	</testsuite>
+	<testsuite name="Verificación de correo: validación de entradas" time="0.005378" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+		<testcase name="verifyEmail rechaza correo o código ausentes o de tipo incorrecto" time="0.000838" classname="test"/>
+		<testcase name="verifyEmail rechaza códigos que no son de 6 dígitos" time="0.003252" classname="test"/>
+		<testcase name="resendVerificationCode rechaza un correo ausente o vacío" time="0.000576" classname="test"/>
+		<testcase name="resendVerificationCode no revela si el correo existe: responde igual" time="0.000454" classname="test"/>
+	</testsuite>
+	<testsuite name="validación de reportes, garantías y reclamaciones (API-40)" time="0.011160" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="vm">
+		<testsuite name="parseCreateReportInput" time="0.003873" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="crea un reporte por defecto" time="0.001426" classname="test"/>
+			<testcase name="acepta garantía y reclamación con evidencia y client_uuid" time="0.000465" classname="test"/>
+			<testcase name="rechaza datos inválidos" time="0.000875" classname="test"/>
+			<testcase name="limita la evidencia a 5 archivos sin repetir ni vacíos" time="0.000271" classname="test"/>
+		</testsuite>
+		<testsuite name="parseCommentInput" time="0.002508" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="acepta un comentario normal y una nota interna" time="0.000356" classname="test"/>
+			<testcase name="rechaza comentarios vacíos, muy largos o con internal inválido" time="0.000535" classname="test"/>
+		</testsuite>
+		<testsuite name="parseEvidenceInput" time="0.000670" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="vm">
+			<testcase name="exige al menos una llave y como máximo 5" time="0.000474" classname="test"/>
+		</testsuite>
+		<testsuite name="parseChangeStatusInput" time="0.001280" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="pasar a revisión no pide nada más" time="0.000243" classname="test"/>
+			<testcase name="resolver exige resolution_type y comentario" time="0.000264" classname="test"/>
+			<testcase name="rechazar exige el motivo" time="0.000337" classname="test"/>
+			<testcase name="no admite volver a pendiente ni resolution_type fuera de resolver" time="0.000214" classname="test"/>
+		</testsuite>
+		<testsuite name="parseAssignInput" time="0.000438" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="sin cuerpo o sin assigned_to se asigna a quien llama" time="0.000180" classname="test"/>
+			<testcase name="acepta un id válido y rechaza otros" time="0.000166" classname="test"/>
+		</testsuite>
+		<testsuite name="parseReportListQuery" time="0.000800" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="usa página 1 y 20 por defecto" time="0.000248" classname="test"/>
+			<testcase name="acepta filtros válidos" time="0.000192" classname="test"/>
+			<testcase name="rechaza filtros inválidos" time="0.000262" classname="test"/>
+		</testsuite>
+		<testsuite name="estados, roles y folio" time="0.000570" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="solo permite las transiciones de la máquina de estados" time="0.000205" classname="test"/>
+			<testcase name="resuelto y rechazado son estados cerrados" time="0.000075" classname="test"/>
+			<testcase name="Soporte y Administrador son personal de atención" time="0.000077" classname="test"/>
+			<testcase name="arma el folio con prefijo por tipo y seis dígitos" time="0.000097" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="validación de reseñas (API-39)" time="0.009811" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testsuite name="parseCreateReviewInput" time="0.005742" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="vm">
+			<testcase name="acepta solo las estrellas" time="0.001579" classname="test"/>
+			<testcase name="acepta comentario, evidencia y client_uuid" time="0.000377" classname="test"/>
+			<testcase name="trata un comentario vacío como sin comentario" time="0.000216" classname="test"/>
+			<testcase name="solo acepta estrellas enteras de 1 a 5" time="0.000774" classname="test"/>
+			<testcase name="rechaza comentarios de más de 1000 caracteres" time="0.000387" classname="test"/>
+			<testcase name="limita la evidencia a 3 archivos sin repetir ni vacíos" time="0.000242" classname="test"/>
+			<testcase name="rechaza client_uuid inválido, campos desconocidos y cuerpos que no son objetos" time="0.000654" classname="test"/>
+		</testsuite>
+		<testsuite name="parseReviewPageQuery" time="0.002753" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="usa página 1 y 10 reseñas por defecto" time="0.000440" classname="test"/>
+			<testcase name="acepta page y limit válidos y rechaza los inválidos" time="0.001816" classname="test"/>
+		</testsuite>
+		<testsuite name="formatReviewAuthor" time="0.000537" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="publica el nombre con la inicial del apellido" time="0.000259" classname="test"/>
+			<testcase name="usa el texto de respaldo si no hay nombre" time="0.000087" classname="test"/>
+			<testcase name="funciona sin apellido" time="0.000065" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="sanciones y marcas de usuarios problemáticos (API-42)" time="0.025919" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="vm">
+		<testsuite name="parseApplySanctionInput" time="0.004547" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="vm">
+			<testcase name="acepta una restricción temporal con fecha de fin y reporte" time="0.001431" classname="test"/>
+			<testcase name="las marcas pueden no vencer" time="0.000238" classname="test"/>
+			<testcase name="la restricción temporal exige fecha de fin" time="0.000672" classname="test"/>
+			<testcase name="la fecha de fin debe ser futura y la restricción no pasa de 365 días" time="0.000488" classname="test"/>
+			<testcase name="una marca con fecha de fin pasada también se rechaza" time="0.000168" classname="test"/>
+			<testcase name="rechaza datos inválidos" time="0.000539" classname="test"/>
+		</testsuite>
+		<testsuite name="parseLiftSanctionInput" time="0.003019" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="vm">
+			<testcase name="exige el motivo" time="0.001298" classname="test"/>
+		</testsuite>
+		<testsuite name="parseSanctionListQuery" time="0.001073" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="usa página 1 y 20 por defecto" time="0.000307" classname="test"/>
+			<testcase name="acepta filtros válidos y rechaza los inválidos" time="0.000422" classname="test"/>
+		</testsuite>
+		<testsuite name="vigencia" time="0.000690" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="vigente, vencida o retirada según el caso" time="0.000265" classname="test"/>
+			<testcase name="al llegar exactamente la fecha de fin ya no está vigente" time="0.000117" classname="test"/>
+			<testcase name="una sanción que aún no empieza no está vigente" time="0.000137" classname="test"/>
+		</testsuite>
+		<testsuite name="regla automática" time="0.000680" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+			<testcase name="el umbral por defecto es 2: se marca al tercer reporte confirmado" time="0.000184" classname="test"/>
+			<testcase name="no repite la marca si ya hay una automática vigente" time="0.000087" classname="test"/>
+			<testcase name="respeta otro umbral" time="0.000063" classname="test"/>
+			<testcase name="el motivo indica cuántos reportes confirmados hay" time="0.000083" classname="test"/>
+			<testcase name="solo las marcas de usuario problemático son internas" time="0.000107" classname="test"/>
+		</testsuite>
+		<testsuite name="alerta al proveedor" time="0.000380" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="sin marca ni reportes no hay alerta" time="0.000202" classname="test"/>
+			<testcase name="describe la marca y los reportes" time="0.000090" classname="test"/>
+		</testsuite>
+		<testcase name="formatSanctionDate escribe la fecha para el usuario" time="0.014566" classname="test"/>
+	</testsuite>
+	<testsuite name="API-68: buscar sucursales por nombre" time="0.003751" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="compara sin acentos, mayúsculas ni espacios de más" time="0.001600" classname="test"/>
+		<testcase name="cada palabra debe estar en el nombre del negocio o de la sucursal" time="0.000305" classname="test"/>
+		<testcase name="sin texto no filtra y rechaza lo que no es texto o es muy largo" time="0.000799" classname="test"/>
+	</testsuite>
+	<testsuite name="API-23: Búsqueda de Proveedores por Radio, Categoría y Filtros" time="0.011032" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+		<testsuite name="Cálculo de Distancia Haversine (calculateHaversineDistanceKm)" time="0.001747" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="distancia entre el mismo punto es 0 km" time="0.000702" classname="test"/>
+			<testcase name="calcula distancia realista en CDMX (Zócalo al Ángel de la Independencia)" time="0.000316" classname="test"/>
+		</testsuite>
+		<testsuite name="Algoritmos de Ordenamiento (sortSearchResults)" time="0.001507" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="ordena por distancia ascendente" time="0.000302" classname="test"/>
+			<testcase name="ordena por calificacion descendente" time="0.000157" classname="test"/>
+			<testcase name="ordena por precio ascendente colocando precios null al final" time="0.000171" classname="test"/>
+			<testcase name="ordena por recomendado priorizando abiertos e independientes" time="0.000565" classname="test"/>
+		</testsuite>
+		<testsuite name="Validaciones de Entrada (searchService)" time="0.004894" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="vm">
+			<testcase name="rechaza si falta latitud o no es un número" time="0.001419" classname="test"/>
+			<testcase name="rechaza si latitud está fuera de rango (-90 a 90)" time="0.000280" classname="test"/>
+			<testcase name="rechaza si longitud está fuera de rango (-180 a 180)" time="0.000339" classname="test"/>
+			<testcase name="rechaza si radius_km está fuera de rango (1 a 50 km)" time="0.000322" classname="test"/>
+			<testcase name="rechaza min_rating fuera de 0 a 5" time="0.000811" classname="test"/>
+			<testcase name="rechaza max_price que no sea mayor a 0" time="0.000892" classname="test"/>
+			<testcase name="rechaza criterio de ordenamiento desconocido" time="0.000339" classname="test"/>
+		</testsuite>
+		<testsuite name="Controlador HTTP de Búsqueda (searchController)" time="0.001166" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="responde 200 con resultados y paginación llamando a searchService" time="0.000416" classname="test"/>
+			<testcase name="pasa min_rating y max_price como números al servicio" time="0.000173" classname="test"/>
+			<testcase name="sin min_rating ni max_price no los manda" time="0.000149" classname="test"/>
+			<testcase name="propaga error a next() si searchService lanza BadRequestError" time="0.000259" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="disponible ahora con técnico en línea (API-61)" time="0.000392" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testcase name="pide horario abierto y al menos un técnico en línea" time="0.000175" classname="test"/>
+		<testcase name="sin datos de Redis usa solo el horario" time="0.000094" classname="test"/>
+	</testsuite>
+	<testsuite name="API-66: emergencias solo a técnicos en línea" time="0.002704" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="deja solo a los que siguen en línea" time="0.001346" classname="test"/>
+		<testcase name="sin nadie en línea no le llega a nadie" time="0.000165" classname="test"/>
+		<testcase name="si Redis no responde cuenta solo el horario, como antes" time="0.000125" classname="test"/>
+	</testsuite>
+	<testsuite name="API-62: aviso de solicitud expirada" time="0.002989" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+		<testcase name="no avisa cuando el proveedor ya la había rechazado" time="0.000685" classname="test"/>
+		<testcase name="avisa cuando nadie respondió" time="0.000346" classname="test"/>
+		<testcase name="avisa si algún técnico quedó sin responder aunque otro la rechazara" time="0.000275" classname="test"/>
+		<testcase name="en una emergencia siempre avisa: el rechazo no le llega al cliente" time="0.000324" classname="test"/>
+	</testsuite>
+	<testsuite name="filtro de estados del listado (API-60)" time="0.004024" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+		<testcase name="sin estado no filtra" time="0.001354" classname="test"/>
+		<testcase name="acepta un estado o varios separados por coma, sin repetir" time="0.000489" classname="test"/>
+		<testcase name="rechaza estados desconocidos, vacíos o que no son texto" time="0.000374" classname="test"/>
+		<testcase name="en_camino también busca los registros viejos en_curso" time="0.000281" classname="test"/>
+		<testcase name="API-70: scheduled deja solo las citas o solo las inmediatas" time="0.000233" classname="test"/>
+	</testsuite>
+	<testsuite name="máquina de estados de solicitudes (API-26)" time="0.002386" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+		<testcase name="permite aceptar o agendar una solicitud pendiente" time="0.000669" classname="test"/>
+		<testcase name="permite cancelar o expirar una solicitud pendiente" time="0.000134" classname="test"/>
+		<testcase name="permite el avance secuencial del técnico" time="0.000164" classname="test"/>
+		<testcase name="permite cancelar antes de completar" time="0.000154" classname="test"/>
+		<testcase name="rechaza saltos, retrocesos y cambios desde estados terminales" time="0.000114" classname="test"/>
+	</testsuite>
+	<testsuite name="API-58: cifrado de archivos" time="0.007842" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+		<testcase name="cifra y descifra igual al original; lleva la marca y mide lo mismo más el encabezado" time="0.004694" classname="test"/>
+		<testcase name="una llave equivocada o un archivo alterado no se descifran" time="0.001670" classname="test"/>
+	</testsuite>
+	<testsuite name="API-58: documentos cifrados en el almacenamiento" time="0.036440" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="un documento se guarda cifrado y se lee igual; el hash es del original" time="0.018239" classname="test"/>
+		<testcase name="las fotos se guardan sin cifrar" time="0.002910" classname="test"/>
+		<testcase name="un documento de antes se cifra en su lugar una sola vez y se sigue leyendo igual" time="0.014793" classname="test"/>
+	</testsuite>
+	<testsuite name="Almacenamiento: dueño de cada archivo" time="0.012987" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+		<testcase name="la llave incluye el id de quien lo sube" time="0.002551" classname="test"/>
+		<testcase name="lee el dueño desde la llave" time="0.000350" classname="test"/>
+		<testcase name="otro usuario no puede borrar el archivo (403)" time="0.000532" classname="test"/>
+		<testcase name="un cliente no puede borrar documentos de verificación, ni los suyos (403)" time="0.000143" classname="test"/>
+		<testcase name="el dueño y el administrador sí pasan el permiso (404 porque el archivo no existe)" time="0.008255" classname="test"/>
+	</testsuite>
+	<testsuite name="Almacenamiento: contenido del archivo" time="0.001788" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="acepta un PNG real" time="0.000530" classname="test"/>
+		<testcase name="rechaza texto disfrazado de PNG" time="0.000588" classname="test"/>
+		<testcase name="no firma llaves que intentan salir del almacenamiento" time="0.000365" classname="test"/>
+	</testsuite>
+	<testsuite name="manager_is_owner: &amp;quot;Ser gerente de este local&amp;quot; en la solicitud de proveedor" time="0.005740" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testsuite name="validateManagerIsOwner" time="0.003500" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+			<testcase name="acepta true, false y la ausencia del campo" time="0.000921" classname="test"/>
+			<testcase name="rechaza valores que no son booleanos e indica qué local falla" time="0.000722" classname="test"/>
+			<testcase name="no permite otro gerente en el mismo local si el proveedor es el gerente" time="0.000294" classname="test"/>
+			<testcase name="permite técnicos junto al proveedor gerente, y otro gerente si el proveedor no lo es" time="0.000245" classname="test"/>
+			<testcase name="cada local se evalúa por separado" time="0.000179" classname="test"/>
+		</testsuite>
+		<testsuite name="ownerIsManager" time="0.000591" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="vm">
+			<testcase name="solo un true explícito cuenta" time="0.000415" classname="test"/>
+		</testsuite>
+		<testsuite name="ownerManagerEmployee" time="0.000798" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="guarda al proveedor como gerente del local con su misma cuenta" time="0.000325" classname="test"/>
+			<testcase name="el independiente atiende solicitudes; el de una empresa solo gerencia" time="0.000265" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="endpoints de soporte e historial del servicio (API-41)" time="0.011419" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="vm">
+		<testsuite name="parseInboxQuery" time="0.006522" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="vm">
+			<testcase name="usa página 1, 20 por página y orden por prioridad" time="0.000934" classname="test"/>
+			<testcase name="acepta varios estados separados por coma, sin repetir" time="0.000866" classname="test"/>
+			<testcase name="acepta todos los filtros válidos" time="0.001824" classname="test"/>
+			<testcase name="rechaza filtros inválidos" time="0.000760" classname="test"/>
+			<testcase name="created_to sin hora incluye todo ese día" time="0.000495" classname="test"/>
+			<testcase name="created_to con hora se respeta tal cual, y el rango debe tener sentido" time="0.000385" classname="test"/>
+		</testsuite>
+		<testsuite name="buildResolveBody" time="0.001073" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="convierte el cuerpo en una resolución" time="0.000292" classname="test"/>
+			<testcase name="no deja cambiar el estado ni mandar otros campos" time="0.000441" classname="test"/>
+		</testsuite>
+		<testsuite name="parseTimelineQuery" time="0.000963" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="sin types devuelve todo" time="0.000269" classname="test"/>
+			<testcase name="acepta una lista de tipos" time="0.000312" classname="test"/>
+			<testcase name="rechaza tipos inválidos o vacíos" time="0.000237" classname="test"/>
+		</testsuite>
+		<testsuite name="antigüedad de la bandeja" time="0.000344" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="calcula las horas desde que se creó" time="0.000139" classname="test"/>
+			<testcase name="un caso abierto se atrasa pasadas las horas límite; uno cerrado nunca" time="0.000119" classname="test"/>
+		</testsuite>
+		<testsuite name="mergeTimeline" time="0.000650" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="ordena de la más antigua a la más reciente" time="0.000340" classname="test"/>
+			<testcase name="con la misma hora, primero el estado y después lo que se origina en él" time="0.000118" classname="test"/>
+			<testcase name="es estable con entradas iguales y no modifica el arreglo original" time="0.000096" classname="test"/>
+		</testsuite>
+		<testsuite name="tiempos del servicio" time="0.000697" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="calcula cada tramo en minutos" time="0.000208" classname="test"/>
+			<testcase name="con datos faltantes devuelve null en ese tramo" time="0.000152" classname="test"/>
+			<testcase name="una cancelación cuenta como cierre del total" time="0.000127" classname="test"/>
+			<testcase name="un tramo con fechas al revés no se reporta" time="0.000085" classname="test"/>
+		</testsuite>
+		<testsuite name="ubicación" time="0.000436" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="toGeoPoint convierte las coordenadas de la base de datos" time="0.000160" classname="test"/>
+			<testcase name="distanceMeters mide la distancia entre dos puntos" time="0.000199" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="API-22: Disponibilidad y Posición de Técnicos en Redis" time="0.032674" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testsuite name="Evaluación de Horario de Sucursal (checkBranchSchedule)" time="0.026144" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+			<testcase name="bloquea si accepting_request es false" time="0.001094" classname="test"/>
+			<testcase name="bloquea si la sucursal no tiene horario activo para el día de la semana" time="0.013923" classname="test"/>
+			<testcase name="bloquea si la hora actual es antes de la hora de apertura" time="0.009362" classname="test"/>
+			<testcase name="bloquea si la hora actual es después de la hora de cierre" time="0.000457" classname="test"/>
+			<testcase name="permite ponerse en línea dentro del horario de atención" time="0.000322" classname="test"/>
+		</testsuite>
+		<testsuite name="Validaciones de Entrada (technicianAvailabilityService)" time="0.003370" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="constante TECHNICIAN_ONLINE_TTL_SECONDS es de 300 segundos (5 minutos)" time="0.000253" classname="test"/>
+			<testcase name="rechaza ponerse en línea sin coordenadas geográficas válidas" time="0.001806" classname="test"/>
+			<testcase name="rechaza latitud fuera de rango (-90 a 90)" time="0.000505" classname="test"/>
+			<testcase name="rechaza longitud fuera de rango (-180 a 180)" time="0.000321" classname="test"/>
+		</testsuite>
+		<testsuite name="Controlador HTTP de Disponibilidad (technicianAvailabilityController)" time="0.001562" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+			<testcase name="rechaza consultar disponibilidad sin sesión (401 UnauthorizedError)" time="0.000360" classname="test"/>
+			<testcase name="rechaza actualizar disponibilidad sin sesión (401 UnauthorizedError)" time="0.000208" classname="test"/>
+			<testcase name="rechaza si online no es booleano (400 BadRequestError)" time="0.000152" classname="test"/>
+			<testcase name="permite cambiar a fuera de línea exitosamente llamando al servicio" time="0.000392" classname="test"/>
+			<testcase name="propaga error 409 cuando la sucursal está fuera de horario" time="0.000251" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="API-75: cuándo un técnico está ocupado" time="0.003997" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="vm">
+		<testcase name="en camino o en el domicilio" time="0.000971" classname="test"/>
+		<testcase name="un servicio que se quedó a medias hace más de 12 horas ya no lo ocupa" time="0.000267" classname="test"/>
+		<testcase name="una inmediata aceptada, o pendiente mientras no vence" time="0.000151" classname="test"/>
+		<testcase name="una cita agendada para otro día no lo ocupa (antes lo sacaba de las emergencias)" time="0.000101" classname="test"/>
+		<testcase name="una cita lo ocupa desde una hora antes hasta que termina" time="0.000221" classname="test"/>
+		<testcase name="terminadas, canceladas o vencidas no ocupan" time="0.000112" classname="test"/>
+		<testcase name="un negocio está ocupado solo si todos sus técnicos lo están" time="0.001039" classname="test"/>
+	</testsuite>
+	<testsuite name="API-32 &amp; API-33 &amp; API-34: Tracking, Rutas y Estados de Traslado" time="0.010871" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testsuite name="API-32: Recepción, persistencia en Redis y borrado de posiciones" time="0.002276" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="guarda la posición del técnico en Redis y la recupera correctamente" time="0.001217" classname="test"/>
+			<testcase name="borra el tracking de Redis al finalizar o cancelar (clearRequestTracking)" time="0.000315" classname="test"/>
+		</testsuite>
+		<testsuite name="API-33: Ruta y tiempo estimado de llegada (ETA) con MapLibre + OpenFreeMap + OSRM" time="0.004386" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="vm">
+			<testcase name="calcula ruta y ETA estimada en fallback generando geometría GeoJSON LineString para MapLibre" time="0.001332" classname="test"/>
+			<testcase name="consulta OSRM con formato lng,lat y devuelve geometría GeoJSON LineString y polyline para MapLibre" time="0.000665" classname="test"/>
+			<testcase name="degrada a cálculo estimado (fallback) cuando el servidor OSRM falla o agota el tiempo" time="0.000422" classname="test"/>
+			<testcase name="reutiliza la ruta calculada si no ha expirado el intervalo y el técnico no se ha desviado" time="0.000637" classname="test"/>
+			<testcase name="recalcula la ruta si se detecta un desvío significativo" time="0.000567" classname="test"/>
+			<testcase name="constantes de intervalo y desvío tienen valores adecuados" time="0.000299" classname="test"/>
+		</testsuite>
+		<testsuite name="API-34: Reglas de puntos clave de ubicación y llegada" time="0.002716" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="solo los estados en_camino y llegado guardan coordenadas en eventos" time="0.000628" classname="test"/>
+			<testcase name="formatea el título de notificación específico al llegar el técnico" time="0.000549" classname="test"/>
+			<testcase name="control de privacidad: solo el cliente dueño o el personal asignado pueden consultar tracking" time="0.000339" classname="test"/>
+			<testcase name="rechaza avanzar estado si el rol es cliente, pero admite empleado y proveedor independiente" time="0.000908" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="API-73: simulador del recorrido" time="0.003159" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testcase name="reparte las posiciones a lo largo de la ruta y para antes del domicilio" time="0.001442" classname="test"/>
+		<testcase name="el rumbo va de 0 al norte y 90 al este" time="0.000167" classname="test"/>
+		<testcase name="opciones por defecto y límites" time="0.000627" classname="test"/>
+	</testsuite>
+	<!-- tests 588 -->
+	<!-- suites 144 -->
+	<!-- pass 587 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 1 -->
+	<!-- duration_ms 33743.787057 -->
+</testsuites>

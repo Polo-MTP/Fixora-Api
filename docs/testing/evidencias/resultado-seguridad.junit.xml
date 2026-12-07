@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="Seguridad · autenticación y tokens" time="0.417836" disabled="0" errors="0" tests="16" failures="0" skipped="0" hostname="vm">
+		<testcase name="SEG-AUT-01 un token legítimo entra (control positivo de la suite)" time="0.081350" classname="test"/>
+		<testcase name="SEG-AUT-02 sin token → 401 TOKEN_REQUIRED" time="0.012780" classname="test"/>
+		<testcase name="SEG-AUT-03 token «alg: none» (sin firma) → 401" time="0.016845" classname="test"/>
+		<testcase name="SEG-AUT-04 token firmado con otro secreto → 401" time="0.018322" classname="test"/>
+		<testcase name="SEG-AUT-05 confusión de algoritmo (HS512 / HS384) → 401" time="0.025446" classname="test"/>
+		<testcase name="SEG-AUT-06 token vencido → 401" time="0.018211" classname="test"/>
+		<testcase name="SEG-AUT-07 un cliente que edita su token para decir «administrador» no gana privilegios" time="0.026806" classname="test"/>
+		<testcase name="SEG-AUT-08 un token de otro usuario con la sesión ajena → 401 INVALID_SESSION" time="0.018886" classname="test"/>
+		<testcase name="SEG-AUT-09 el refresh token no sirve como access token y el access no sirve como refresh" time="0.036445" classname="test"/>
+		<testcase name="SEG-AUT-10 la sesión revocada invalida el access token aunque no haya vencido" time="0.018443" classname="test"/>
+		<testcase name="SEG-AUT-11 reutilizar un refresh token ya rotado se rechaza (detección de robo)" time="0.028631" classname="test"/>
+		<testcase name="SEG-AUT-12 la contraseña incorrecta y el correo inexistente son indistinguibles" time="0.012971" classname="test"/>
+		<testcase name="SEG-AUT-13 las contraseñas se guardan con bcrypt y nunca salen en una respuesta" time="0.012311" classname="test"/>
+		<testcase name="SEG-AUT-14 los tokens no se escriben en el registro de peticiones ni la contraseña del login" time="0.041229" classname="test"/>
+		<testcase name="SEG-AUT-15 el encabezado Authorization duplicado o con basura no abre la puerta" time="0.024280" classname="test"/>
+		<testcase name="SEG-AUT-16 los secretos JWT son largos y distintos (configuración de arranque)" time="0.005893" classname="test"/>
+	</testsuite>
+	<testsuite name="Seguridad · autorización y protección de rutas" time="1.207368" disabled="0" errors="0" tests="112" failures="0" skipped="0" hostname="vm">
+		<testcase name="SEG-AUZ-01 el contrato documenta operaciones protegidas y públicas" time="0.002400" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/categories sin token → 401 (nunca llega al controlador ni a la base)" time="0.072338" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/categories/admin/all sin token → 401 (nunca llega al controlador ni a la base)" time="0.017866" classname="test"/>
+		<testcase name="SEG-AUZ-02 PATCH /api/categories/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.013272" classname="test"/>
+		<testcase name="SEG-AUZ-02 DELETE /api/categories/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.008560" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/users sin token → 401 (nunca llega al controlador ni a la base)" time="0.008102" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/users/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.019538" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/me sin token → 401 (nunca llega al controlador ni a la base)" time="0.013938" classname="test"/>
+		<testcase name="SEG-AUZ-02 PATCH /api/me sin token → 401 (nunca llega al controlador ni a la base)" time="0.008751" classname="test"/>
+		<testcase name="SEG-AUZ-02 PUT /api/me/photo sin token → 401 (nunca llega al controlador ni a la base)" time="0.013771" classname="test"/>
+		<testcase name="SEG-AUZ-02 PATCH /api/me/password sin token → 401 (nunca llega al controlador ni a la base)" time="0.012379" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/me/addresses sin token → 401 (nunca llega al controlador ni a la base)" time="0.009096" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/me/addresses sin token → 401 (nunca llega al controlador ni a la base)" time="0.008570" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/me/addresses/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.035469" classname="test"/>
+		<testcase name="SEG-AUZ-02 PATCH /api/me/addresses/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.005410" classname="test"/>
+		<testcase name="SEG-AUZ-02 DELETE /api/me/addresses/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.002986" classname="test"/>
+		<testcase name="SEG-AUZ-02 PATCH /api/me/addresses/{id}/main sin token → 401 (nunca llega al controlador ni a la base)" time="0.003476" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/files/upload sin token → 401 (nunca llega al controlador ni a la base)" time="0.007526" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/files/signed-url sin token → 401 (nunca llega al controlador ni a la base)" time="0.004154" classname="test"/>
+		<testcase name="SEG-AUZ-02 DELETE /api/files sin token → 401 (nunca llega al controlador ni a la base)" time="0.003119" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/supplier-applications/me sin token → 401 (nunca llega al controlador ni a la base)" time="0.002882" classname="test"/>
+		<testcase name="SEG-AUZ-02 PUT /api/supplier-applications/me/documents/{typeDocumentId} sin token → 401 (nunca llega al controlador ni a la base)" time="0.003421" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/admin/supplier-applications sin token → 401 (nunca llega al controlador ni a la base)" time="0.002711" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/admin/supplier-applications/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.002666" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/admin/supplier-applications/{id}/resolution sin token → 401 (nunca llega al controlador ni a la base)" time="0.003186" classname="test"/>
+		<testcase name="SEG-AUZ-02 PATCH /api/admin/supplier-documents/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.004375" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/admin/staff sin token → 401 (nunca llega al controlador ni a la base)" time="0.008749" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/branches/{id}/employees sin token → 401 (nunca llega al controlador ni a la base)" time="0.003199" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/branches/{id}/employees sin token → 401 (nunca llega al controlador ni a la base)" time="0.003968" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/branches/mine sin token → 401 (nunca llega al controlador ni a la base)" time="0.003898" classname="test"/>
+		<testcase name="SEG-AUZ-02 PATCH /api/branches/{id}/employees/{employeeId} sin token → 401 (nunca llega al controlador ni a la base)" time="0.003000" classname="test"/>
+		<testcase name="SEG-AUZ-02 DELETE /api/branches/{id}/employees/{employeeId} sin token → 401 (nunca llega al controlador ni a la base)" time="0.003728" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/branches/{id}/employees/details sin token → 401 (nunca llega al controlador ni a la base)" time="0.002484" classname="test"/>
+		<testcase name="SEG-AUZ-02 PUT /api/branches/{id}/categories sin token → 401 (nunca llega al controlador ni a la base)" time="0.002969" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/branches/{id}/portfolio sin token → 401 (nunca llega al controlador ni a la base)" time="0.006156" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/portfolio/{id}/media sin token → 401 (nunca llega al controlador ni a la base)" time="0.003333" classname="test"/>
+		<testcase name="SEG-AUZ-02 DELETE /api/portfolio/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.004464" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/supplier-documents sin token → 401 (nunca llega al controlador ni a la base)" time="0.003309" classname="test"/>
+		<testcase name="SEG-AUZ-02 PATCH /api/supplier-documents/{id}/visibility sin token → 401 (nunca llega al controlador ni a la base)" time="0.003158" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/technicians/me/availability sin token → 401 (nunca llega al controlador ni a la base)" time="0.002694" classname="test"/>
+		<testcase name="SEG-AUZ-02 PUT /api/technicians/me/availability sin token → 401 (nunca llega al controlador ni a la base)" time="0.003014" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/employees/{id}/availability sin token → 401 (nunca llega al controlador ni a la base)" time="0.002632" classname="test"/>
+		<testcase name="SEG-AUZ-02 PUT /api/employees/{id}/availability sin token → 401 (nunca llega al controlador ni a la base)" time="0.003661" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/search/branches sin token → 401 (nunca llega al controlador ni a la base)" time="0.003155" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/me/devices sin token → 401 (nunca llega al controlador ni a la base)" time="0.007219" classname="test"/>
+		<testcase name="SEG-AUZ-02 DELETE /api/me/devices/{token} sin token → 401 (nunca llega al controlador ni a la base)" time="0.003870" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/me/notifications sin token → 401 (nunca llega al controlador ni a la base)" time="0.003663" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/me/notifications/{id}/read sin token → 401 (nunca llega al controlador ni a la base)" time="0.003800" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/me/notifications/read-all sin token → 401 (nunca llega al controlador ni a la base)" time="0.005707" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/branches/{id}/availability sin token → 401 (nunca llega al controlador ni a la base)" time="0.003664" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/branches/{id}/availability/days sin token → 401 (nunca llega al controlador ni a la base)" time="0.004570" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/service-requests sin token → 401 (nunca llega al controlador ni a la base)" time="0.004205" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests sin token → 401 (nunca llega al controlador ni a la base)" time="0.006975" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/emergency sin token → 401 (nunca llega al controlador ni a la base)" time="0.004068" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/service-requests/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.002835" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/accept sin token → 401 (nunca llega al controlador ni a la base)" time="0.008380" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/reject sin token → 401 (nunca llega al controlador ni a la base)" time="0.004440" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/status sin token → 401 (nunca llega al controlador ni a la base)" time="0.003280" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/cancel sin token → 401 (nunca llega al controlador ni a la base)" time="0.003483" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/service-requests/{id}/price-adjustments sin token → 401 (nunca llega al controlador ni a la base)" time="0.003293" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/price-adjustments sin token → 401 (nunca llega al controlador ni a la base)" time="0.004839" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/price-adjustments/{adjustmentId}/approve sin token → 401 (nunca llega al controlador ni a la base)" time="0.006236" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/price-adjustments/{adjustmentId}/reject sin token → 401 (nunca llega al controlador ni a la base)" time="0.004446" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/service-requests/{id}/payments sin token → 401 (nunca llega al controlador ni a la base)" time="0.009899" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/payments sin token → 401 (nunca llega al controlador ni a la base)" time="0.021209" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/payments/{paymentId}/confirm sin token → 401 (nunca llega al controlador ni a la base)" time="0.006031" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/payments/{paymentId}/reject sin token → 401 (nunca llega al controlador ni a la base)" time="0.004407" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/debt-reminders sin token → 401 (nunca llega al controlador ni a la base)" time="0.003485" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/me/payments sin token → 401 (nunca llega al controlador ni a la base)" time="0.002658" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/me/debts sin token → 401 (nunca llega al controlador ni a la base)" time="0.015911" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/admin/income sin token → 401 (nunca llega al controlador ni a la base)" time="0.004880" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/admin/income/{id}/commission-paid sin token → 401 (nunca llega al controlador ni a la base)" time="0.004226" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/admin/commission-settings sin token → 401 (nunca llega al controlador ni a la base)" time="0.001878" classname="test"/>
+		<testcase name="SEG-AUZ-02 PUT /api/admin/commission-settings sin token → 401 (nunca llega al controlador ni a la base)" time="0.006088" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/service-requests/{id}/events sin token → 401 (nunca llega al controlador ni a la base)" time="0.005284" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/service-requests/{id}/chat sin token → 401 (nunca llega al controlador ni a la base)" time="0.002410" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/chat/messages sin token → 401 (nunca llega al controlador ni a la base)" time="0.002916" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/chat/read sin token → 401 (nunca llega al controlador ni a la base)" time="0.002761" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/service-requests/{id}/reviews sin token → 401 (nunca llega al controlador ni a la base)" time="0.003737" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/service-requests/{id}/reviews sin token → 401 (nunca llega al controlador ni a la base)" time="0.006505" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/me/services sin token → 401 (nunca llega al controlador ni a la base)" time="0.003923" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/me/services/active sin token → 401 (nunca llega al controlador ni a la base)" time="0.002365" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/me/services/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.002239" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/support/inbox sin token → 401 (nunca llega al controlador ni a la base)" time="0.004290" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/support/inbox/{id}/assign sin token → 401 (nunca llega al controlador ni a la base)" time="0.002354" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/support/inbox/{id}/resolve sin token → 401 (nunca llega al controlador ni a la base)" time="0.002220" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/support/service-requests/{id}/timeline sin token → 401 (nunca llega al controlador ni a la base)" time="0.003324" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/sanctions sin token → 401 (nunca llega al controlador ni a la base)" time="0.003513" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/sanctions sin token → 401 (nunca llega al controlador ni a la base)" time="0.003126" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/sanctions/me sin token → 401 (nunca llega al controlador ni a la base)" time="0.002965" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/sanctions/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.002268" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/sanctions/{id}/lift sin token → 401 (nunca llega al controlador ni a la base)" time="0.002666" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/reports sin token → 401 (nunca llega al controlador ni a la base)" time="0.003849" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/reports sin token → 401 (nunca llega al controlador ni a la base)" time="0.004452" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/reports/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.001760" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/reports/{id}/comments sin token → 401 (nunca llega al controlador ni a la base)" time="0.006739" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/reports/{id}/evidence sin token → 401 (nunca llega al controlador ni a la base)" time="0.003424" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/reports/{id}/status sin token → 401 (nunca llega al controlador ni a la base)" time="0.003726" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/reports/{id}/assign sin token → 401 (nunca llega al controlador ni a la base)" time="0.002755" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/reports/{reportId}/conversation sin token → 401 (nunca llega al controlador ni a la base)" time="0.002808" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/agenda sin token → 401 (nunca llega al controlador ni a la base)" time="0.002604" classname="test"/>
+		<testcase name="SEG-AUZ-02 POST /api/agenda/blocks sin token → 401 (nunca llega al controlador ni a la base)" time="0.003406" classname="test"/>
+		<testcase name="SEG-AUZ-02 PATCH /api/agenda/blocks/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.002786" classname="test"/>
+		<testcase name="SEG-AUZ-02 DELETE /api/agenda/blocks/{id} sin token → 401 (nunca llega al controlador ni a la base)" time="0.002363" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/stats sin token → 401 (nunca llega al controlador ni a la base)" time="0.005585" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/income sin token → 401 (nunca llega al controlador ni a la base)" time="0.002242" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/search/recommendations sin token → 401 (nunca llega al controlador ni a la base)" time="0.003359" classname="test"/>
+		<testcase name="SEG-AUZ-02 GET /api/admin/dashboard sin token → 401 (nunca llega al controlador ni a la base)" time="0.002464" classname="test"/>
+		<testcase name="SEG-AUZ-03 con un token falso, tampoco entra ninguna ruta protegida" time="0.252229" classname="test"/>
+		<testcase name="SEG-AUZ-04 las rutas públicas documentadas no exigen token (no responden TOKEN_REQUIRED)" time="0.047784" classname="test"/>
+		<testsuite name="control de acceso por rol (escalada vertical)" time="0.224801" disabled="0" errors="0" tests="8" failures="0" skipped="0" hostname="vm">
+			<testcase name="SEG-AUZ-05 el rol «cliente» recibe 403 en las rutas exclusivas de administrador" time="0.050196" classname="test"/>
+			<testcase name="SEG-AUZ-05 el rol «proveedor» recibe 403 en las rutas exclusivas de administrador" time="0.019797" classname="test"/>
+			<testcase name="SEG-AUZ-05 el rol «gerente» recibe 403 en las rutas exclusivas de administrador" time="0.032629" classname="test"/>
+			<testcase name="SEG-AUZ-05 el rol «empleado» recibe 403 en las rutas exclusivas de administrador" time="0.023548" classname="test"/>
+			<testcase name="SEG-AUZ-05 el rol «soporte» recibe 403 en las rutas exclusivas de administrador" time="0.036787" classname="test"/>
+			<testcase name="SEG-AUZ-06 un cliente no puede entrar a rutas de proveedor ni de soporte" time="0.015435" classname="test"/>
+			<testcase name="SEG-AUZ-07 un proveedor no puede entrar a rutas de cliente" time="0.009089" classname="test"/>
+			<testcase name="SEG-AUZ-08 crear personal (POST /api/admin/staff) revisa el rol en el controlador" time="0.036251" classname="test"/>
+		</testsuite>
+		<testsuite name="archivos" time="0.018244" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="SEG-AUZ-09 descargar sin firma, con firma falsa o vencida se rechaza" time="0.010668" classname="test"/>
+			<testcase name="SEG-AUZ-10 un recorrido de directorios (../) en la llave no entrega archivos del servidor" time="0.007367" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="Seguridad · CSRF, CORS y cabeceras" time="0.284830" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+		<testsuite name="CSRF" time="0.163017" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="SEG-CSRF-01 la autenticación va en el encabezado Authorization: ninguna respuesta fija cookies" time="0.107638" classname="test"/>
+			<testcase name="SEG-CSRF-02 una cookie por sí sola no autentica (no hay sesión por cookie)" time="0.012459" classname="test"/>
+			<testcase name="SEG-CSRF-03 un formulario de otro sitio (form-urlencoded / text/plain) no ejecuta acciones" time="0.024825" classname="test"/>
+			<testcase name="SEG-CSRF-04 cerrar sesión o cambiar datos requiere el token en el encabezado" time="0.017100" classname="test"/>
+		</testsuite>
+		<testsuite name="CORS" time="0.063569" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="SEG-CORS-01 un origen permitido recibe Access-Control-Allow-Origin con su propio valor" time="0.019682" classname="test"/>
+			<testcase name="SEG-CORS-02 un origen no permitido no recibe Access-Control-Allow-Origin" time="0.014062" classname="test"/>
+			<testcase name="SEG-CORS-03 nunca se permite «*» ni credenciales cuando hay lista de orígenes" time="0.006512" classname="test"/>
+			<testcase name="SEG-CORS-04 un origen que solo se parece al permitido (sufijo/prefijo) se rechaza" time="0.022682" classname="test"/>
+		</testsuite>
+		<testsuite name="cabeceras de seguridad" time="0.038858" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+			<testcase name="SEG-HDR-01 las cabeceras de seguridad están presentes en respuestas éxito" time="0.008370" classname="test"/>
+			<testcase name="SEG-HDR-01 las cabeceras de seguridad están presentes en respuestas 404" time="0.004009" classname="test"/>
+			<testcase name="SEG-HDR-01 las cabeceras de seguridad están presentes en respuestas 401" time="0.003430" classname="test"/>
+			<testcase name="SEG-HDR-01 las cabeceras de seguridad están presentes en respuestas 400" time="0.016374" classname="test"/>
+			<testcase name="SEG-HDR-02 no se anuncia la tecnología del servidor (X-Powered-By)" time="0.006072" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="Seguridad · inyecciones y XSS" time="0.461385" disabled="0" errors="0" tests="4" failures="1" skipped="1" hostname="vm">
+		<testsuite name="inyección SQL" time="0.365312" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="vm">
+			<testcase name="SEG-INY-01 login con «' OR '1'='1» no entra y viaja como parámetro, no como SQL" time="0.137127" classname="test"/>
+			<testcase name="SEG-INY-01 login con «admin@fixora.test' --» no entra y viaja como parámetro, no como SQL" time="0.035467" classname="test"/>
+			<testcase name="SEG-INY-01 login con «'; DROP TABLE users; --» no entra y viaja como parámetro, no como SQL" time="0.030729" classname="test"/>
+			<testcase name="SEG-INY-01 login con «1; SELECT pg_sleep(5)» no entra y viaja como parámetro, no como SQL" time="0.028304" classname="test"/>
+			<testcase name="SEG-INY-01 login con «' UNION SELECT password_hash» no entra y viaja como parámetro, no como SQL" time="0.036178" classname="test"/>
+			<testcase name="SEG-INY-02 forgot-password con SQL no revela cuentas ni rompe" time="0.025265" classname="test"/>
+			<testcase name="SEG-INY-03 parámetros de consulta y de ruta con SQL no producen 500 ni detalles del motor" time="0.070971" classname="test"/>
+		</testsuite>
+		<testcase name="SEG-INY-03b un id no numérico en una ruta pública responde 4xx, no 500" time="0.013771" classname="test" failure="respondió 500">
+			<skipped type="todo" message="GET /api/branches/:id/public responde 500 con ids no numéricos (hallazgo H-02)"/>
+			<failure type="testCodeFailure" message="respondió 500">
+[Error [ERR_TEST_FAILURE]: respondió 500] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: respondió 500
+      at TestContext.&lt;anonymous> (file:///home/claude/work/tests/security/injection-xss.security.test.ts:119:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+}
+			</failure>
+		</testcase>
+		<testsuite name="inyección de operadores y prototipos" time="0.025402" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="SEG-INY-04 objetos con operadores ({$ne:null}) en lugar de texto → 400" time="0.012592" classname="test"/>
+			<testcase name="SEG-INY-05 contaminación de prototipos (__proto__, constructor) no altera la API" time="0.003995" classname="test"/>
+			<testcase name="SEG-INY-06 campos extra en el registro (role, state) no permiten crear cuentas privilegiadas" time="0.007746" classname="test"/>
+		</testsuite>
+		<testsuite name="XSS" time="0.037898" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="vm">
+			<testcase name="SEG-XSS-01 «&lt;script>alert(1)&lt;/script» reflejado en errores sale como JSON no ejecutable" time="0.006126" classname="test"/>
+			<testcase name="SEG-XSS-01 «&amp;quot;>&lt;img src=x onerror=ale» reflejado en errores sale como JSON no ejecutable" time="0.004686" classname="test"/>
+			<testcase name="SEG-XSS-01 «javascript:alert('xss')» reflejado en errores sale como JSON no ejecutable" time="0.004999" classname="test"/>
+			<testcase name="SEG-XSS-02 la API solo responde JSON (nunca text/html) en sus rutas" time="0.016844" classname="test"/>
+			<testcase name="SEG-XSS-03 escapeHtml neutraliza los caracteres peligrosos" time="0.000680" classname="test"/>
+			<testcase name="SEG-XSS-04 las plantillas de correo escapan el nombre de la persona" time="0.000558" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<testsuite name="Seguridad · configuración de producción" time="2.343843" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+		<testcase name="SEG-PRD-01 las rutas de desarrollo /api/dev/* no existen en producción" time="0.001290" classname="test"/>
+		<testcase name="SEG-PRD-02 la documentación Swagger está apagada en producción (salvo API_DOCS=true)" time="0.000270" classname="test"/>
+		<testcase name="SEG-PRD-03 se envía HSTS en producción y no se anuncia X-Powered-By" time="0.000383" classname="test"/>
+		<testcase name="SEG-PRD-04 crear usuarios de prueba está bloqueado también a nivel de servicio" time="0.000806" classname="test"/>
+		<testcase name="SEG-PRD-05 en producción CORS exige una lista de orígenes (no «*» ni vacío)" time="0.001234" classname="test"/>
+	</testsuite>
+	<testsuite name="Seguridad · límite de peticiones y fuerza bruta" time="0.804398" disabled="0" errors="0" tests="8" failures="0" skipped="0" hostname="vm">
+		<testcase name="SEG-RL-01 más de 10 intentos de login a la misma cuenta desde la misma IP → 429 con Retry-After" time="0.145980" classname="test"/>
+		<testcase name="SEG-RL-02 el bloqueo es por cuenta+IP: otra cuenta desde la misma IP sigue pudiendo intentar" time="0.053762" classname="test"/>
+		<testcase name="SEG-RL-03 rotar de IP no reinicia el contador del atacante en otra IP, pero tampoco castiga a otras personas" time="0.016993" classname="test"/>
+		<testcase name="SEG-RL-04 más de 100 intentos desde una misma IP (probando muchas cuentas) → 429" time="0.279560" classname="test"/>
+		<testcase name="SEG-RL-05 el límite cubre registro, verificación, reenvío y recuperación" time="0.130519" classname="test"/>
+		<testcase name="SEG-RL-06 forgot-password no permite inundar de correos a una víctima (1 por minuto)" time="0.066957" classname="test"/>
+		<testcase name="SEG-RL-07 adivinar el código de recuperación (000000–999999) se corta a los 5 intentos" time="0.021741" classname="test"/>
+		<testcase name="SEG-RL-08 el bloqueo de cuenta tras 5 contraseñas erróneas no depende de la IP" time="0.022388" classname="test"/>
+	</testsuite>
+	<!-- tests 179 -->
+	<!-- suites 14 -->
+	<!-- pass 178 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 1 -->
+	<!-- duration_ms 17236.065572 -->
+</testsuites>

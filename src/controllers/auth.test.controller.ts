@@ -25,11 +25,6 @@ export async function createTestUserController(
       return;
     }
 
-    // Diagnóstico temporal para verificar el cuerpo recibido.
-    console.log('Controlador de prueba ejecutado');
-    console.log('Content-Type:', req.headers['content-type']);
-    console.log('Body recibido:', req.body);
-
     const body = req.body ?? {};
     const { email, password, role, status } = body;
 
