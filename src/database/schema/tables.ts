@@ -81,6 +81,11 @@ export const sessions = pgTable('sessions', {
   expires_at: timestamp('expires_at').notNull(),
   revoked: boolean('revoked').notNull().default(false),
   created_at: timestamp('created_at').notNull().defaultNow(),
+  // Dispositivo de la sesión y su último uso, para la lista de sesiones activas (API-83).
+  device_name: varchar('device_name', { length: 120 }),
+  user_agent: varchar('user_agent', { length: 255 }),
+  ip_address: varchar('ip_address', { length: 64 }),
+  last_used_at: timestamp('last_used_at').notNull().defaultNow(),
 });
 
 export const personal_data = pgTable('personal_data', {

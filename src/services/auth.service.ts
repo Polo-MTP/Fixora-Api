@@ -7,6 +7,12 @@ import type { SignOptions } from 'jsonwebtoken';
 
 import { db } from '../config/database.ts';
 import { roles, sessions, users } from '../database/schema/tables.ts';
+import {
+  IP_ADDRESS_MAX,
+  USER_AGENT_MAX,
+  clip,
+  type SessionClient,
+} from '../utils/session-device.ts';
 
 const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET;
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
@@ -232,7 +238,7 @@ async function findUserByEmail(email: string): Promise<UserWithRole | undefined>
 /**
  * Iniciar sesión y crear una sesión persistente.
  */
-export async function login(emailInput: string, password: string) {
+export async function login(emailInput: string, password: string, client: SessionClient = {}) {
   if (
     typeof emailInput !== 'string' ||
     typeof password !== 'string' ||
@@ -328,6 +334,9 @@ export async function login(emailInput: string, password: string) {
     user_id: user.UniqueID,
     refresh_hash: hashToken(refreshToken),
     expires_at: expiresAt,
+    device_name: client.deviceName ?? null,
+    user_agent: clip(client.userAgent, USER_AGENT_MAX),
+    ip_address: clip(client.ipAddress, IP_ADDRESS_MAX),
   });
 
   return {
@@ -346,7 +355,7 @@ export async function login(emailInput: string, password: string) {
  * Renovar tokens y revocar el refresh token anterior
  * mediante la rotación de su hash almacenado.
  */
-export async function refreshSession(refreshToken: string) {
+export async function refreshSession(refreshToken: string, client: SessionClient = {}) {
   if (typeof refreshToken !== 'string' || !refreshToken.trim()) {
     throw new AuthError(
       400,
@@ -411,6 +420,8 @@ export async function refreshSession(refreshToken: string) {
     .set({
       refresh_hash: hashToken(newRefreshToken),
       expires_at: newExpiresAt,
+      last_used_at: new Date(),
+      ...(client.ipAddress ? { ip_address: clip(client.ipAddress, IP_ADDRESS_MAX) } : {}),
     })
     .where(
       and(

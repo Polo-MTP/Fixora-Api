@@ -6,6 +6,11 @@ import { employeeProfileController } from '../controllers/employee-profile.contr
 import { authenticateToken } from '../middlewares/auth.middleware.ts';
 import { notificationsController } from '../controllers/notifications.controller.ts';
 import {
+  listSessionsController,
+  revokeOtherSessionsController,
+  revokeSessionController,
+} from '../controllers/session.controller.ts';
+import {
   listMyDebtsController,
   listMyPaymentsController,
 } from '../controllers/payment.controller.ts';
@@ -46,6 +51,14 @@ router.get('/', accountController.getMe);
 router.patch('/', accountController.updateMe);
 
 router.patch('/password', accountController.changePassword);
+
+// ============================================================
+// SESIONES ACTIVAS (API-83)
+// ============================================================
+
+router.get('/sessions', listSessionsController);
+router.post('/sessions/revoke-others', revokeOtherSessionsController);
+router.delete('/sessions/:id', revokeSessionController);
 
 // Poner o quitar la foto de perfil de la cuenta (API-10)
 router.put('/photo', accountController.updateMyPhotoController);

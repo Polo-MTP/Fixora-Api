@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 
 import { AuthError, login, refreshSession, logout } from '../services/auth.service.ts';
+import { parseDeviceName } from '../utils/session-device.ts';
 import { deviceTokenService } from '../services/device-token.service.ts';
 
 import {
@@ -39,7 +40,11 @@ export async function loginController(
       return;
     }
 
-    const result = await login(email.trim().toLowerCase(), password);
+    const result = await login(email.trim().toLowerCase(), password, {
+      deviceName: parseDeviceName(body.device_name ?? body.deviceName),
+      userAgent: req.get('user-agent') ?? null,
+      ipAddress: req.ip ?? null,
+    });
 
     // Si la app móvil envía opcionalmente el token de dispositivo en el cuerpo del login
     const deviceToken = body.deviceToken ?? body.device_token;
@@ -84,7 +89,7 @@ export async function refreshController(
       return;
     }
 
-    const result = await refreshSession(refreshToken.trim());
+    const result = await refreshSession(refreshToken.trim(), { ipAddress: req.ip ?? null });
 
     res.status(200).json(result);
   } catch (error: unknown) {

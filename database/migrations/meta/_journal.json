@@ -183,6 +183,13 @@
       "when": 1796100000000,
       "tag": "0025_api82_report_escalation",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796200000000,
+      "tag": "0026_api83_session_devices",
+      "breakpoints": true
     }
   ]
 }
