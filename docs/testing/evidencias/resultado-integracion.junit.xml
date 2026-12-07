@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="Integración HTTP ↔ API ↔ base de datos" time="2.000271" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="vm">
+		<testsuite name="POST /api/auth/login" time="0.223510" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="vm">
+			<testcase name="INT-01 consulta usuario+rol, reinicia intentos e inserta la sesión con el hash del refresh token" time="0.135447" classname="test"/>
+			<testcase name="INT-02 una contraseña incorrecta actualiza los intentos y no inserta sesión" time="0.023971" classname="test"/>
+			<testcase name="INT-03 un cuerpo inválido se rechaza con 400 sin tocar la base de datos" time="0.047395" classname="test"/>
+			<testcase name="INT-04 si la base de datos falla responde 500 genérico y no deja sesión" time="0.015462" classname="test"/>
+		</testsuite>
+		<testsuite name="Rutas protegidas" time="0.084370" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="INT-05 el middleware consulta la sesión en la base antes de entrar al controlador" time="0.043633" classname="test"/>
+			<testcase name="INT-06 un token inválido no genera ninguna consulta a la base de datos" time="0.011302" classname="test"/>
+			<testcase name="INT-07 un rol sin permiso se detiene antes del controlador (solo se consulta la sesión)" time="0.028811" classname="test"/>
+		</testsuite>
+		<testsuite name="Renovación y cierre de sesión" time="0.047551" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="vm">
+			<testcase name="INT-08 POST /api/auth/refresh rota el hash guardado en la sesión" time="0.014728" classname="test"/>
+			<testcase name="INT-09 POST /api/auth/logout marca la sesión como revocada en la base" time="0.026926" classname="test"/>
+			<testcase name="INT-10 refresh y logout sin token responden 400 REFRESH_TOKEN_REQUIRED" time="0.005519" classname="test"/>
+		</testsuite>
+		<testsuite name="Recuperación de contraseña (Redis + correo + base de datos)" time="1.564891" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="vm">
+			<testcase name="INT-11 forgot-password guarda el código hasheado en Redis y manda el correo" time="0.008589" classname="test"/>
+			<testcase name="INT-12 reset-password actualiza el hash en users y revoca las sesiones en una transacción" time="0.785750" classname="test"/>
+			<testcase name="INT-13 reset-password acepta newPassword (camelCase) y new_password (snake_case)" time="0.753408" classname="test"/>
+			<testcase name="INT-14 los errores de validación y del servicio se traducen a respuestas JSON con código" time="0.011730" classname="test"/>
+			<testcase name="INT-15 con Redis caído la API responde 503 (no 500) y sigue viva" time="0.004936" classname="test"/>
+		</testsuite>
+		<testsuite name="Registro" time="0.017172" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="vm">
+			<testcase name="INT-16 datos inválidos se rechazan en el servicio sin tocar la base de datos" time="0.007058" classname="test"/>
+			<testcase name="INT-17 un correo ya registrado responde 409 y no inserta nada" time="0.009911" classname="test"/>
+		</testsuite>
+		<testsuite name="Contrato HTTP general" time="0.036658" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="vm">
+			<testcase name="INT-18 GET / y GET /health responden con el estado del servicio" time="0.008899" classname="test"/>
+			<testcase name="INT-19 una ruta inexistente responde 404 ROUTE_NOT_FOUND en JSON" time="0.004385" classname="test"/>
+			<testcase name="INT-20 un JSON mal formado responde 400 INVALID_JSON" time="0.004016" classname="test"/>
+			<testcase name="INT-21 un cuerpo de más de 20 KB responde 413 PAYLOAD_TOO_LARGE" time="0.004684" classname="test"/>
+			<testcase name="INT-22 las rutas públicas de consulta responden 200 sin token" time="0.004630" classname="test"/>
+			<testcase name="INT-23 los BigInt de la base de datos se serializan a JSON sin romper la respuesta" time="0.009504" classname="test"/>
+		</testsuite>
+	</testsuite>
+	<!-- tests 23 -->
+	<!-- suites 7 -->
+	<!-- pass 23 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 4833.084949 -->
+</testsuites>

@@ -84,6 +84,9 @@ export function setupDomainEventObservers(
   bus.register(DOMAIN_EVENTS.SUPPLIER_APPLICATION_RESOLVED, realtimeObserver);
   bus.register(DOMAIN_EVENTS.SUPPLIER_APPLICATION_RESOLVED, emailObserver);
 
+  // Nueva solicitud de proveedor: aviso a las cuentas de administración.
+  bus.register(DOMAIN_EVENTS.SUPPLIER_APPLICATION_CREATED, notificationObserver);
+
   // Chat por solicitud (API-35): tiempo real para todos, push solo en CHAT_MESSAGE_SENT.
   bus.register(DOMAIN_EVENTS.CHAT_MESSAGE_SENT, notificationObserver);
   bus.register(DOMAIN_EVENTS.CHAT_MESSAGE_SENT, realtimeObserver);

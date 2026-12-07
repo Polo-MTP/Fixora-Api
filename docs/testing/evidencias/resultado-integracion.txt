@@ -1,0 +1,45 @@
+▶ Integración HTTP ↔ API ↔ base de datos
+  ▶ POST /api/auth/login
+    ✔ INT-01 consulta usuario+rol, reinicia intentos e inserta la sesión con el hash del refresh token (135.446852ms)
+    ✔ INT-02 una contraseña incorrecta actualiza los intentos y no inserta sesión (23.971005ms)
+    ✔ INT-03 un cuerpo inválido se rechaza con 400 sin tocar la base de datos (47.394828ms)
+    ✔ INT-04 si la base de datos falla responde 500 genérico y no deja sesión (15.461859ms)
+  ✔ POST /api/auth/login (223.509587ms)
+  ▶ Rutas protegidas
+    ✔ INT-05 el middleware consulta la sesión en la base antes de entrar al controlador (43.632716ms)
+    ✔ INT-06 un token inválido no genera ninguna consulta a la base de datos (11.301951ms)
+    ✔ INT-07 un rol sin permiso se detiene antes del controlador (solo se consulta la sesión) (28.810819ms)
+  ✔ Rutas protegidas (84.370472ms)
+  ▶ Renovación y cierre de sesión
+    ✔ INT-08 POST /api/auth/refresh rota el hash guardado en la sesión (14.728439ms)
+    ✔ INT-09 POST /api/auth/logout marca la sesión como revocada en la base (26.925952ms)
+    ✔ INT-10 refresh y logout sin token responden 400 REFRESH_TOKEN_REQUIRED (5.519209ms)
+  ✔ Renovación y cierre de sesión (47.55052ms)
+  ▶ Recuperación de contraseña (Redis + correo + base de datos)
+    ✔ INT-11 forgot-password guarda el código hasheado en Redis y manda el correo (8.58925ms)
+    ✔ INT-12 reset-password actualiza el hash en users y revoca las sesiones en una transacción (785.750184ms)
+    ✔ INT-13 reset-password acepta newPassword (camelCase) y new_password (snake_case) (753.40835ms)
+    ✔ INT-14 los errores de validación y del servicio se traducen a respuestas JSON con código (11.729616ms)
+    ✔ INT-15 con Redis caído la API responde 503 (no 500) y sigue viva (4.936143ms)
+  ✔ Recuperación de contraseña (Redis + correo + base de datos) (1564.890611ms)
+  ▶ Registro
+    ✔ INT-16 datos inválidos se rechazan en el servicio sin tocar la base de datos (7.05843ms)
+    ✔ INT-17 un correo ya registrado responde 409 y no inserta nada (9.911135ms)
+  ✔ Registro (17.172045ms)
+  ▶ Contrato HTTP general
+    ✔ INT-18 GET / y GET /health responden con el estado del servicio (8.899383ms)
+    ✔ INT-19 una ruta inexistente responde 404 ROUTE_NOT_FOUND en JSON (4.384595ms)
+    ✔ INT-20 un JSON mal formado responde 400 INVALID_JSON (4.016332ms)
+    ✔ INT-21 un cuerpo de más de 20 KB responde 413 PAYLOAD_TOO_LARGE (4.683921ms)
+    ✔ INT-22 las rutas públicas de consulta responden 200 sin token (4.630058ms)
+    ✔ INT-23 los BigInt de la base de datos se serializan a JSON sin romper la respuesta (9.504439ms)
+  ✔ Contrato HTTP general (36.657955ms)
+✔ Integración HTTP ↔ API ↔ base de datos (2000.271442ms)
+ℹ tests 23
+ℹ suites 7
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4833.084949

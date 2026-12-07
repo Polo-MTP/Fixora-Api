@@ -1,0 +1,273 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-suites:
+    name: Unit, integration, functional, security and coverage
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: fixora_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fixora_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/fixora_test
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-only-access-secret-012345678901234567890123
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-012345678901234567890123
+      ACCESS_TOKEN_TTL: 15m
+      REFRESH_TOKEN_DAYS: 7
+      MAX_LOGIN_ATTEMPTS: 5
+      LOCK_MINUTES: 15
+      EMAIL_VERIFICATION_SECRET: ci-only-email-verification-secret-0123456789
+      PASSWORD_RECOVERY_SECRET: ci-only-password-recovery-secret-0123456789
+      STORAGE_SIGNED_URL_SECRET: ci-only-storage-secret-01234567890123456789
+      DATA_ENCRYPTION_KEY: ci-only-data-encryption-key-01234567890123456789
+      CORS_ORIGIN: https://app.fixora.test
+      TRUST_PROXY: "1"
+      ADMIN_PRINCIPAL_EMAIL: ci-admin@fixora.test
+      ADMIN_PRINCIPAL_PASSWORD: CI-Only-Admin-Password-123
+      RESEND_API_KEY: ""
+      RESEND_FROM_EMAIL: ""
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.27.0
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create report directory
+        run: mkdir -p test-reports
+
+      - name: Prepare isolated database
+        run: |
+          set -o pipefail
+          pnpm db:migrate 2>&1 | tee test-reports/database-migrate.txt
+          pnpm db:seed 2>&1 | tee test-reports/database-seed.txt
+
+      - name: Build
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pnpm build 2>&1 | tee test-reports/build.txt
+
+      - name: Unit tests
+        id: unit
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pnpm test:unit 2>&1 | tee test-reports/unit.txt
+
+      - name: Integration tests
+        id: integration
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pnpm test:integration 2>&1 | tee test-reports/integration.txt
+
+      - name: Functional tests
+        id: functional
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pnpm test:functional 2>&1 | tee test-reports/functional.txt
+
+      - name: Security tests
+        id: security
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pnpm test:security 2>&1 | tee test-reports/security.txt
+
+      - name: Coverage
+        id: coverage
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pnpm test:coverage 2>&1 | tee test-reports/coverage.txt
+
+      - name: Enforce security coverage thresholds
+        id: coverage-threshold
+        continue-on-error: true
+        run: node src/scripts/check-security-coverage.mjs test-reports/coverage.txt
+
+      - name: Enforce successful suites and no pending tests
+        if: always()
+        env:
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          UNIT_OUTCOME: ${{ steps.unit.outcome }}
+          INTEGRATION_OUTCOME: ${{ steps.integration.outcome }}
+          FUNCTIONAL_OUTCOME: ${{ steps.functional.outcome }}
+          SECURITY_OUTCOME: ${{ steps.security.outcome }}
+          COVERAGE_OUTCOME: ${{ steps.coverage.outcome }}
+          COVERAGE_THRESHOLD_OUTCOME: ${{ steps.coverage-threshold.outcome }}
+        run: |
+          failed=0
+          for outcome in "$BUILD_OUTCOME" "$UNIT_OUTCOME" "$INTEGRATION_OUTCOME" "$FUNCTIONAL_OUTCOME" "$SECURITY_OUTCOME" "$COVERAGE_OUTCOME" "$COVERAGE_THRESHOLD_OUTCOME"; do
+            if [ "$outcome" != "success" ]; then
+              failed=1
+            fi
+          done
+          if grep -E 'ℹ todo [1-9][0-9]*' test-reports/*.txt; then
+            echo "Hay pruebas pendientes (todo); se requiere resolverlas o documentar una excepción aprobada."
+            failed=1
+          fi
+          exit "$failed"
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fixora-test-reports-${{ github.run_id }}
+          path: test-reports/
+          if-no-files-found: error
+          retention-days: 30
+
+  e2e-live:
+    name: Live API, PostgreSQL and Redis
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: fixora_e2e
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fixora_e2e"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: development
+      PORT: "3000"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/fixora_e2e
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-only-access-secret-012345678901234567890123
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-012345678901234567890123
+      ACCESS_TOKEN_TTL: 15m
+      REFRESH_TOKEN_DAYS: 7
+      MAX_LOGIN_ATTEMPTS: 5
+      LOCK_MINUTES: 15
+      EMAIL_VERIFICATION_SECRET: ci-only-email-verification-secret-0123456789
+      PASSWORD_RECOVERY_SECRET: ci-only-password-recovery-secret-0123456789
+      STORAGE_SIGNED_URL_SECRET: ci-only-storage-secret-01234567890123456789
+      DATA_ENCRYPTION_KEY: ci-only-data-encryption-key-01234567890123456789
+      CORS_ORIGIN: http://localhost:3000
+      ADMIN_PRINCIPAL_EMAIL: ci-admin@fixora.test
+      ADMIN_PRINCIPAL_PASSWORD: CI-Only-Admin-Password-123
+      RESEND_API_KEY: ""
+      RESEND_FROM_EMAIL: ""
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.27.0
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create report directory
+        run: mkdir -p test-reports
+
+      - name: Prepare isolated database
+        run: |
+          set -o pipefail
+          pnpm db:migrate 2>&1 | tee test-reports/database-migrate.txt
+          pnpm db:seed 2>&1 | tee test-reports/database-seed.txt
+
+      - name: Start API and run live E2E suite
+        run: |
+          pnpm exec tsx src/app.ts > test-reports/live-api.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3000/health > /dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat test-reports/live-api.log
+            exit 1
+          fi
+          set +e
+          E2E_BASE_URL=http://127.0.0.1:3000 pnpm test:e2e:live 2>&1 | tee test-reports/e2e-live.txt
+          test_status=${PIPESTATUS[0]}
+          set -e
+          exit "$test_status"
+
+      - name: Upload live E2E evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fixora-live-e2e-${{ github.run_id }}
+          path: test-reports/
+          if-no-files-found: error
+          retention-days: 30

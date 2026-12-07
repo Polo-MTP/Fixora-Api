@@ -107,6 +107,10 @@ export class EventBus implements Subject {
     for (const obs of wildcardSet) targetObservers.set(obs.name, obs as unknown as Observer<E>);
 
     const observerList = Array.from(targetObservers.values());
+    if (observerList.length === 0) {
+      console.warn(`[EventBus] No hay observadores registrados para "${event.eventType}".`);
+    }
+
     const errors: Array<{ observerName: string; error: Error }> = [];
     let succeeded = 0;
 

@@ -139,6 +139,9 @@ function createRefreshToken(
     expiresIn: `${REFRESH_TOKEN_DAYS}d`,
     issuer: JWT_ISSUER,
     audience: JWT_AUDIENCE,
+    // Identificador único: sin él, dos tokens emitidos en el mismo segundo salen idénticos y la
+    // rotación no invalidaría al anterior.
+    jwtid: randomUUID(),
   });
 }
 

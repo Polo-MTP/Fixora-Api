@@ -14,7 +14,7 @@ import {
   service_requests,
   suppliers,
 } from '../database/schema/tables.ts';
-import { NotFoundError } from '../errors/app-error.ts';
+import { BadRequestError, NotFoundError } from '../errors/app-error.ts';
 import { portfolioService } from './portfolio.service.ts';
 import { listBranchReviews } from './review.service.ts';
 import { storageService } from './storage.service.ts';
@@ -40,7 +40,17 @@ export class BranchPublicService {
   async getBranchPublicProfile(
     branchIdInput: string | bigint,
   ): Promise<BranchPublicProfileResponse> {
+    if (
+      (typeof branchIdInput === 'string' && !/^\d+$/.test(branchIdInput)) ||
+      (typeof branchIdInput === 'bigint' && branchIdInput < 0n)
+    ) {
+      throw new BadRequestError('El identificador de sucursal no es válido.', 'INVALID_ID');
+    }
+
     const branchId = BigInt(branchIdInput);
+    if (branchId <= 0n) {
+      throw new BadRequestError('El identificador de sucursal no es válido.', 'INVALID_ID');
+    }
 
     // 1. Obtener la sucursal con su negocio y dirección
     const [branchRow] = await db

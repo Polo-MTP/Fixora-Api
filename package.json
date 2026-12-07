@@ -7,6 +7,13 @@
   "scripts": {
     "test": "tsx --test src/**/__tests__/*.test.ts",
     "test:events": "tsx --test src/events/__tests__/*.test.ts",
+    "test:unit": "tsx --test src/**/__tests__/*.test.ts",
+    "test:integration": "tsx --test tests/integration/*.test.ts",
+    "test:functional": "tsx --test tests/functional/*.test.ts",
+    "test:security": "tsx --test tests/security/*.test.ts",
+    "test:e2e:live": "tsx --test tests/e2e-live/*.test.ts",
+    "test:all": "tsx --test src/**/__tests__/*.test.ts tests/integration/*.test.ts tests/functional/*.test.ts tests/security/*.test.ts",
+    "test:coverage": "tsx --test --experimental-test-coverage --test-coverage-exclude=**/__tests__/** --test-coverage-exclude=tests/** src/**/__tests__/*.test.ts tests/integration/*.test.ts tests/functional/*.test.ts tests/security/*.test.ts",
     "dev": "tsx watch src/app.ts",
     "build": "tsc",
     "lint": "eslint .",
