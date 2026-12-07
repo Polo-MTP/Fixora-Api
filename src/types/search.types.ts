@@ -14,6 +14,8 @@ export interface SearchBranchesQuery {
    * que la sucursal tenga algún servicio a ese precio o menos.
    */
   max_price?: number;
+  /** API-68: parte del nombre del negocio o de la sucursal. */
+  q?: string;
   page?: number;
   limit?: number;
 }
@@ -33,6 +35,8 @@ export interface BranchSearchResultItem {
   open_now: boolean;
   /** Hay al menos un técnico en línea ahora (API-61). */
   online_now: boolean;
+  /** Todos sus técnicos atienden otro servicio: solo se puede agendar (API-75). */
+  busy_now: boolean;
 }
 
 export interface PaginationResponse {

@@ -15,7 +15,7 @@ describe('API-28: aviso de solicitud entrante al proveedor', () => {
   let bus: EventBus;
   let persisted: NotificationRecord[];
   let pushed: NotificationRecord[];
-  let lookups: { employeeId: string | null; branchId: string }[];
+  let lookups: { employeeId: string | null; branchId: string; skipBusy?: boolean }[];
   let recipients: string[];
 
   beforeEach(() => {
@@ -61,7 +61,8 @@ describe('API-28: aviso de solicitud entrante al proveedor', () => {
   it('una solicitud nueva avisa como alarma al personal de la sucursal y no al cliente', async () => {
     await bus.notify(created());
 
-    assert.deepEqual(lookups, [{ employeeId: null, branchId: '2' }]);
+    // API-75: inmediata, así que no le suena a quien está atendiendo otro servicio.
+    assert.deepEqual(lookups, [{ employeeId: null, branchId: '2', skipBusy: true }]);
     assert.deepEqual(
       pushed.map((record) => record.userId),
       ['77', '88'],
@@ -83,11 +84,49 @@ describe('API-28: aviso de solicitud entrante al proveedor', () => {
 
     await bus.notify(created({ employeeId: '40' }));
 
-    assert.deepEqual(lookups, [{ employeeId: '40', branchId: '2' }]);
+    assert.deepEqual(lookups, [{ employeeId: '40', branchId: '2', skipBusy: true }]);
     assert.deepEqual(
       pushed.map((record) => record.userId),
       ['91'],
     );
+  });
+
+  it('una cita sí le avisa a todo el personal aunque alguien esté ocupado ahora (API-75)', async () => {
+    await bus.notify(created({ scheduled: true }));
+
+    assert.deepEqual(lookups, [{ employeeId: null, branchId: '2' }]);
+  });
+
+  it('una cita llega como aviso normal, sin alarma, con el servicio, el día y la hora (API-76)', async () => {
+    recipients = ['91'];
+
+    await bus.notify(
+      created({
+        employeeId: '40',
+        scheduled: true,
+        appointment: {
+          startsAt: '2026-12-08T16:00:00.000Z',
+          endsAt: '2026-12-08T17:00:00.000Z',
+          categoryName: 'Plomería',
+          timezone: 'America/Monterrey',
+        },
+      }),
+    );
+
+    assert.deepEqual(lookups, [{ employeeId: '40', branchId: '2' }]);
+    assert.equal(pushed.length, 1);
+    const [record] = pushed;
+    assert.equal(record.userId, '91');
+    assert.equal(record.type, 'nueva_cita');
+    assert.equal(record.title, 'Nueva cita por aprobar');
+    assert.equal(
+      record.message,
+      'Te pidieron una cita de Plomería para el mar 8 dic, de 10:00 a 11:00. Apruébala o recházala.',
+    );
+    assert.equal(record.entityId, '15');
+    assert.ok(!record.alarm);
+    assert.equal(record.channelId, 'citas');
+    assert.equal(persisted.length, 1);
   });
 
   it('la de emergencia no avisa al crearse: avisa el despacho, también como alarma', async () => {

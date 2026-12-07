@@ -16,8 +16,10 @@ import { BadRequestError } from '../errors/app-error.ts';
 import { checkBranchSchedule } from './technician-availability.service.ts';
 import { isAvailableNow } from './branch-online.rules.ts';
 import { onlineBranchIds } from './branch-online.service.ts';
+import { busyBranchIds } from './technician-busy.rules.ts';
 import { storageService } from './storage.service.ts';
 import { matchingService } from './matching.service.ts';
+import { NAME_SEARCH_RADIUS_KM, matchesName, parseNameQuery } from './search.rules.ts';
 import { calculateHaversineDistanceKm } from '../utils/geo.utils.ts';
 export { calculateHaversineDistanceKm } from '../utils/geo.utils.ts';
 import type {
@@ -92,10 +94,13 @@ export class SearchService {
       throw new BadRequestError('El parámetro lng es obligatorio y debe estar entre -180 y 180.');
     }
 
-    const radiusKm = query.radius_km !== undefined ? Number(query.radius_km) : 10;
-    if (isNaN(radiusKm) || radiusKm < 1 || radiusKm > 50) {
+    const requestedRadius = query.radius_km !== undefined ? Number(query.radius_km) : 10;
+    if (isNaN(requestedRadius) || requestedRadius < 1 || requestedRadius > 50) {
       throw new BadRequestError('El parámetro radius_km debe ser un número entre 1 y 50.');
     }
+    // API-68: con nombre se busca hasta NAME_SEARCH_RADIUS_KM aunque el filtro diga menos.
+    const nameQuery = parseNameQuery(query.q);
+    const radiusKm = nameQuery ? Math.max(requestedRadius, NAME_SEARCH_RADIUS_KM) : requestedRadius;
 
     const sortOption: SearchSortOption = query.sort || 'recomendado';
     const validSortOptions: SearchSortOption[] = [
@@ -232,6 +237,11 @@ export class SearchService {
       .where(and(inArray(employees.branch_id, branchIds), eq(employees.active, true)));
     // API-61: sucursales con algún técnico en línea; null si Redis no responde.
     const online = await onlineBranchIds(branchEmployees.filter((e) => e.canAttend));
+    // API-75: sucursales con todos sus técnicos atendiendo otro servicio.
+    const busy = await busyBranchIds(
+      branchEmployees.filter((e) => e.canAttend),
+      now,
+    );
 
     const employeeIds = branchEmployees.map((e) => e.id);
     const profiles =
@@ -250,6 +260,7 @@ export class SearchService {
 
     for (const b of verifiedBranches) {
       if (b.latitude === null || b.longitude === null) continue;
+      if (nameQuery && !matchesName(nameQuery, [b.businessName, b.name])) continue;
 
       const branchLat = Number(b.latitude);
       const branchLng = Number(b.longitude);
@@ -283,7 +294,9 @@ export class SearchService {
 
       const isOpenNow = scheduleResult.isOpen;
       const onlineNow = online?.has(b.id.toString()) ?? false;
-      if (availableNow && !isAvailableNow(isOpenNow, online ? onlineNow : null)) continue;
+      const busyNow = busy.has(b.id.toString());
+      if (availableNow && (busyNow || !isAvailableNow(isOpenNow, online ? onlineNow : null)))
+        continue;
 
       // Calificación y reseñas: las mantiene al día RatingObserver al guardarse cada reseña (API-39).
       const branchEmps = branchEmployees.filter((e) => e.branchId === b.id);
@@ -323,6 +336,7 @@ export class SearchService {
         base_price: basePrice,
         open_now: isOpenNow,
         online_now: onlineNow,
+        busy_now: busyNow,
       });
     }
 

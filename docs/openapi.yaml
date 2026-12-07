@@ -526,6 +526,53 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/dev/service-requests/{id}/simulate-trip:
+    post:
+      tags:
+        - Desarrollo
+      summary: '[API-73] Simular el recorrido del técnico'
+      description: |
+        Solo fuera de producción. Mueve al técnico asignado por la ruta hasta unos metros del
+        domicilio, registrando una posición cada `interval_seconds`, como si la mandara desde el
+        celular. Sirve para probar el seguimiento sin manejar. La solicitud debe estar en camino.
+        Si no se manda `latitude` y `longitude`, sale desde su última posición o, si no hay, a
+        unos 2 km al norte del domicilio. Empezar otra simulación detiene la anterior.
+      operationId: simulateTrip
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                latitude:
+                  type: number
+                longitude:
+                  type: number
+                steps:
+                  type: integer
+                  minimum: 2
+                  maximum: 120
+                  default: 40
+                interval_seconds:
+                  type: number
+                  minimum: 1
+                  maximum: 30
+                  default: 4
+      responses:
+        '202':
+          description: Recorrido en marcha.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          description: Solo el técnico asignado (`INSUFFICIENT_PERMISSIONS`).
+        '409':
+          description: La solicitud no está en camino (`NOT_IN_TRANSIT`) o no tiene domicilio con ubicación (`NO_DESTINATION`).
+
   /api/dev/users:
     post:
       tags:
@@ -2073,7 +2120,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: El correo ya está registrado (`EMAIL_ALREADY_REGISTERED`).
+          description: El correo ya está registrado (`EMAIL_ALREADY_REGISTERED`) o el negocio es de un proveedor independiente, que no da de alta empleados (`INDEPENDENT_NO_EMPLOYEES`, API-64).
           content:
             application/json:
               schema:
@@ -2109,12 +2156,16 @@ paths:
                               type: string
                             name:
                               type: string
+                            can_add_employees:
+                              type: boolean
+                              description: API-64. Falso en el negocio de un proveedor independiente.
               example:
                 success: true
                 message: Operación realizada correctamente.
                 data:
                   - id: '2'
                     name: Plomería Prueba - Matriz
+                    can_add_employees: false
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -2811,6 +2862,14 @@ paths:
           schema:
             type: number
             exclusiveMinimum: 0
+        - in: query
+          name: q
+          description: >-
+            API-68. Parte del nombre del negocio o de la sucursal, sin importar acentos ni mayúsculas;
+            cada palabra debe aparecer. Con q el radio es de al menos 50 km.
+          schema:
+            type: string
+            maxLength: 100
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -3023,6 +3082,57 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/branches/{id}/availability/days:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+        - Solicitudes de servicio
+      summary: 'Horarios libres de los próximos días'
+      description: >-
+        Los próximos `days` días desde hoy, en la zona horaria de la sucursal, con sus horarios
+        libres para agendar. Usa las mismas reglas que `/availability` (horario, bloqueos, citas
+        tomadas y duración de la categoría). `open` es falso si ese día no tiene horario o la
+        sucursal no recibe solicitudes; `free_slots` dice cuántos horarios quedan (con 0 el día se
+        muestra apagado).
+      x-estado: implementado
+      x-ticket: API-80
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: category_id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: days
+          required: false
+          description: Cuántos días, de 1 a 31. Por defecto 14.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 31
+            default: 14
+      responses:
+        '200':
+          description: Días con sus horarios libres.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AvailabilityDays'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/service-requests:
     get:
       tags:
@@ -3043,6 +3153,14 @@ paths:
           schema:
             type: string
             example: completada,cancelada
+        - in: query
+          name: scheduled
+          description: >-
+            API-70. `true` solo citas (con `scheduled_at`); `false` solo inmediatas. Con
+            `status=pendiente&scheduled=true&limit=1`, `pagination.total` son las citas por aprobar.
+          schema:
+            type: string
+            enum: ['true', 'false']
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -3106,7 +3224,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: La sucursal no acepta solicitudes ahora o el horario ya no está libre (`BRANCH_NOT_AVAILABLE`, `SLOT_TAKEN`).
+          description: La sucursal no acepta solicitudes ahora, está fuera de su horario para una solicitud sin `scheduled_at`, el horario ya no está libre, el cliente ya tiene una solicitud inmediata en marcha y pide otra sin `scheduled_at`, o todos los técnicos de la sucursal atienden otro servicio y se pide sin `scheduled_at` (`BRANCH_NOT_AVAILABLE`, `OUTSIDE_BRANCH_SCHEDULE`, `SLOT_TAKEN`, `ACTIVE_SERVICE_IN_PROGRESS`, `BRANCH_BUSY`, API-71, API-75).
           content:
             application/json:
               schema:
@@ -3156,7 +3274,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: No hay técnicos disponibles cerca (`NO_TECHNICIANS_AVAILABLE`).
+          description: No hay técnicos disponibles cerca (`NO_TECHNICIANS_AVAILABLE`) o el cliente ya tiene una solicitud inmediata en marcha (`ACTIVE_SERVICE_IN_PROGRESS`, API-71).
           content:
             application/json:
               schema:
@@ -3336,7 +3454,9 @@ paths:
         '409':
           description: |
             La transición no está permitida desde el estado actual (`INVALID_STATUS_TRANSITION`),
-            o se intenta finalizar con un ajuste de precio sin responder (`PRICE_ADJUSTMENT_PENDING`).
+            se intenta finalizar con un ajuste de precio sin responder (`PRICE_ADJUSTMENT_PENDING`),
+            o se intenta empezar (`en_camino`) una cita antes de una hora previa a su `scheduled_at`
+            (`APPOINTMENT_TOO_EARLY`, API-77; el mensaje dice desde qué hora se puede).
           content:
             application/json:
               schema:
@@ -3990,6 +4110,19 @@ paths:
       x-ticket: API-37
       security:
         - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          description: API-69. Con page o limit se regresa por páginas y viene `pagination`; sin ellos, todos.
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
       responses:
         '200':
           description: Adeudos y la suma de lo que falta.
@@ -4005,6 +4138,9 @@ paths:
                         properties:
                           total_due:
                             $ref: '#/components/schemas/Money'
+                          count:
+                            type: integer
+                            description: API-69. Cuántos adeudos hay en total, aunque se pida una página.
                           debts:
                             type: array
                             items:
@@ -4297,8 +4433,8 @@ paths:
         viejos usa `before` con el `next_before` de la respuesta. Después de una desconexión, `after`
         con el id del último mensaje recibido devuelve los que faltan. `before` y `after` no se combinan.
 
-        Cuando la solicitud termina (completada, cancelada) el chat queda de solo lectura
-        (`can_send: false`). No marca mensajes como leídos: eso se hace con `POST .../chat/read`.
+        Al completarse, el chat sigue abierto 48 horas para dudas del trabajo o del pago (API-72);
+        después, o si se cancela, queda de solo lectura (`can_send: false`). No marca mensajes como leídos: eso se hace con `POST .../chat/read`.
       x-estado: implementado
       x-ticket: API-35
       security:
@@ -4425,7 +4561,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: El chat no está disponible (`CHAT_NOT_AVAILABLE`) o la solicitud terminó (`CHAT_CLOSED`).
+          description: El chat no está disponible (`CHAT_NOT_AVAILABLE`) o ya se cerró, porque la solicitud se canceló o terminó hace más de 48 horas (`CHAT_CLOSED`).
           content:
             application/json:
               schema:
@@ -4671,6 +4807,14 @@ paths:
             type: string
           description: Uno o varios estados separados por coma, por ejemplo `completada` o `cancelada,expirada`. `en_camino` incluye los registros antiguos en curso.
         - in: query
+          name: scheduled
+          schema:
+            type: string
+            enum: ['true', 'false']
+          description: |
+            API-79: `true` deja solo las citas («Mis citas»), ordenadas con las que vienen primero (la más
+            próxima arriba) y después las que ya pasaron (la más reciente arriba). `false` deja solo las inmediatas.
+        - in: query
           name: page
           schema:
             type: integer
@@ -4833,6 +4977,12 @@ paths:
             type: string
           description: '`me`, `unassigned` o el id de una persona de Soporte.'
         - in: query
+          name: responsible
+          schema:
+            type: string
+            enum: [soporte, administrador]
+          description: Área que atiende el caso. `administrador` lista los escalados (API-82).
+        - in: query
           name: request_id
           schema:
             type: string
@@ -4935,6 +5085,86 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: El caso ya está cerrado (`REPORT_CLOSED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/inbox/{id}/escalate:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+        - Soporte
+      summary: Escalar un caso a Administración
+      description: |
+        Soporte pasa el caso a Administración cuando no lo puede resolver (por ejemplo, un reembolso fuera de
+        su alcance o una sanción grave). El caso queda con `responsible: administrador`, `escalated_at` y
+        `escalated_by`, y se asigna al administrador de `assign_to`; sin él queda sin asignar para que lo tome
+        cualquier administrador. Con `priority` también se puede subir la prioridad. El estado no cambia.
+
+        El motivo se guarda en la bitácora como evento `escalamiento` interno: quien reportó no lo ve. Se avisa
+        por notificación y push al administrador asignado o, si no hay, a todos los administradores activos.
+      x-estado: implementado
+      x-ticket: API-82
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reason
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+                  minLength: 10
+                  maxLength: 500
+                  description: Por qué se escala. Nota interna.
+                assign_to:
+                  type: string
+                  description: Id de un usuario Administrador activo.
+                priority:
+                  type: string
+                  enum: [baja, media, alta, urgente]
+            examples:
+              sinAsignar:
+                value:
+                  reason: El cliente pide un reembolso mayor al que Soporte puede autorizar.
+              asignado:
+                value:
+                  reason: Posible fraude del técnico; requiere revisar una sanción de bloqueo.
+                  assign_to: '3'
+                  priority: urgente
+      responses:
+        '200':
+          description: Caso escalado.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Report'
+        '400':
+          description: Cuerpo inválido (`VALIDATION_ERROR`) o `assign_to` no es un Administrador activo (`INVALID_ASSIGNEE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: El caso ya está cerrado (`REPORT_CLOSED`) o ya estaba escalado (`REPORT_ALREADY_ESCALATED`).
           content:
             application/json:
               schema:
@@ -5877,7 +6107,6 @@ paths:
               required:
                 - starts_at
                 - ends_at
-                - reason
               properties:
                 employee_id:
                   type: string
@@ -5890,10 +6119,16 @@ paths:
                 reason:
                   type: string
                   enum: [vacaciones, personal, ocupado]
+                  description: Obligatorio si no viene `note`; con `note` y sin `reason` se guarda `personal`.
+                note:
+                  type: string
+                  maxLength: 80
+                  nullable: true
+                  description: API-67. Motivo que escribe el técnico; con él, `reason` es opcional.
             example:
               starts_at: '2026-12-01T16:00:00Z'
               ends_at: '2026-12-01T18:00:00Z'
-              reason: personal
+              note: Comida
       responses:
         '201':
           description: Bloqueo creado.
@@ -5951,6 +6186,11 @@ paths:
                 reason:
                   type: string
                   enum: [vacaciones, personal, ocupado]
+                note:
+                  type: string
+                  maxLength: 80
+                  nullable: true
+                  description: API-67. Motivo que escribe el técnico; `null` o vacío lo borra.
       responses:
         '200':
           description: Bloqueo actualizado.
@@ -6619,6 +6859,10 @@ components:
         reason:
           type: string
           enum: [vacaciones, personal, ocupado]
+        note:
+          type: string
+          nullable: true
+          description: API-67. Lo que escribió el técnico; si es null se muestra `reason`.
         created_at:
           type: string
           format: date-time
@@ -8416,8 +8660,12 @@ components:
           type: integer
         total_jobs:
           type: integer
+          description: Servicios completados por la sucursal (API-65).
         accepting_request:
           type: boolean
+        busy_now:
+          type: boolean
+          description: Todos sus técnicos están atendiendo otro servicio; solo se puede agendar una cita (API-75).
         location:
           type: object
           description: Solo colonia, municipio y coordenadas; la dirección exacta no es pública.
@@ -8557,6 +8805,9 @@ components:
         online_now:
           type: boolean
           description: Hay al menos un técnico de la sucursal en línea ahora (API-61).
+        busy_now:
+          type: boolean
+          description: Todos sus técnicos están atendiendo otro servicio; con `available_now` no sale (API-75).
 
     # ------------------------------------------------------------------------
     # Notificaciones
@@ -8646,6 +8897,36 @@ components:
         ends_at:
           type: string
           format: date-time
+
+    AvailabilityDays:
+      type: object
+      properties:
+        timezone:
+          type: string
+          example: America/Monterrey
+        duration_minutes:
+          type: integer
+          nullable: true
+          description: Duración del servicio; nula si la sucursal no recibe solicitudes.
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                format: date
+              day_of_week:
+                type: integer
+                description: 0 = domingo.
+              open:
+                type: boolean
+              free_slots:
+                type: integer
+              slots:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimeSlot'
 
     ServiceRequestCreate:
       type: object
@@ -8999,6 +9280,18 @@ components:
             - string
             - 'null'
           format: date-time
+        scheduled_end:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Fin de la cita según la duración del servicio; `null` si no es cita (API-76).
+        start_available_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Desde cuándo el técnico puede empezar la cita (una hora antes de `scheduled_at`); `null` si no es cita (API-77).
         accepted_at:
           type:
             - string
@@ -9536,7 +9829,7 @@ components:
           type: string
         type:
           type: string
-          enum: [comentario, cambio_estado, asignacion, resolucion]
+          enum: [comentario, cambio_estado, asignacion, resolucion, escalamiento]
         author_name:
           type: string
           description: Quien reportó ve "Soporte" en lugar del nombre de la persona que atiende.
@@ -9641,6 +9934,21 @@ components:
             - string
             - 'null'
           description: Solo lo ve Soporte.
+        responsible:
+          type: string
+          enum: [soporte, administrador]
+          description: Solo lo ve Soporte. Área que atiende el caso; `administrador` si se escaló (API-82).
+        escalated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Solo lo ve Soporte. Cuándo se escaló a Administración.
+        escalated_by:
+          type:
+            - string
+            - 'null'
+          description: Solo lo ve Soporte. Quién lo escaló.
 
     ReportListPage:
       type: object
@@ -9887,6 +10195,9 @@ components:
               type: integer
             urgent_open:
               type: integer
+            escalated_open:
+              type: integer
+              description: Abiertos que están escalados a Administración (API-82).
             overdue_open:
               type: integer
             overdue_after_hours:
@@ -9921,6 +10232,17 @@ components:
               reported:
                 $ref: '#/components/schemas/InboxPerson'
               assigned_to:
+                $ref: '#/components/schemas/InboxPerson'
+              responsible:
+                type: string
+                enum: [soporte, administrador]
+                description: Área que atiende el caso (API-82).
+              escalated_at:
+                type:
+                  - string
+                  - 'null'
+                format: date-time
+              escalated_by:
                 $ref: '#/components/schemas/InboxPerson'
               evidence_count:
                 type: integer
@@ -10492,6 +10814,7 @@ components:
           type: boolean
         can_chat:
           type: boolean
+          description: Con técnico asignado, hasta 48 horas después de terminar (API-72).
 
     ActiveClientService:
       type: object

@@ -1,7 +1,8 @@
 import { and, asc, eq, gte, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { db } from '../config/database.ts';
 import { redisKeys } from '../utils/redis-keys.ts';
-import { localDateTimeToUtc, utcToLocal } from '../utils/timezone.ts';
+import { addDays, localDateTimeToUtc, utcToLocal } from '../utils/timezone.ts';
+import { freeSlots, type FreeSlot } from './appointment-slots.rules.ts';
 import {
   address_user,
   addresses,
@@ -25,10 +26,12 @@ import { eventBus } from '../events/event-bus.ts';
 import { ServiceRequestStatusChangedEvent } from '../events/events/domain-events.ts';
 import { storageService } from './storage.service.ts';
 import { timerService } from './timer.service.ts';
+import { assertNoActiveImmediate } from './active-request.rules.ts';
 import { assertClientNotRestricted } from './sanction.service.ts';
+import { checkBranchSchedule } from './technician-availability.service.ts';
+import { isBranchBusy } from './technician-busy.rules.ts';
 import { getServiceRequest } from './service-request-status.service.ts';
 
-const SLOT_INTERVAL_MINUTES = 30;
 const ACTIVE_BOOKING_STATUSES = [
   'aceptada',
   'agendada',
@@ -222,17 +225,21 @@ function localDateParts(date: string): {
   return { year: year!, month: month!, day: day!, dayOfWeek: check.getUTCDay() };
 }
 
-async function loadAvailability(branchId: bigint, categoryId: bigint, date: string) {
-  const { dayOfWeek } = localDateParts(date);
+type AvailabilityDay = { date: string; open: boolean; slots: FreeSlot[] };
+
+/**
+ * Horarios libres de varios días seguidos (fechas locales AAAA-MM-DD de la sucursal). Carga el
+ * horario, los técnicos, sus bloqueos y sus citas de todo el periodo de una vez (API-80); un día
+ * cerrado o sin técnicos regresa `open: false`.
+ */
+async function loadAvailabilityDays(branchId: bigint, categoryId: bigint, dates: string[]) {
+  const parts = dates.map((date) => ({ date, ...localDateParts(date) }));
   const [branch] = await db.select().from(branches).where(eq(branches.UniqueID, branchId)).limit(1);
   if (!branch) throw new NotFoundError('La sucursal no existe.');
+  const closedDays = (): AvailabilityDay[] =>
+    dates.map((date) => ({ date, open: false, slots: [] as FreeSlot[] }));
   if (!branch.accepting_request) {
-    return {
-      branch,
-      price: null,
-      duration: null,
-      slots: [] as Array<{ starts_at: string; ends_at: string }>,
-    };
+    return { branch, price: null, duration: null, days: closedDays() };
   }
 
   const [categoryPrice] = await db
@@ -257,6 +264,8 @@ async function loadAvailability(branchId: bigint, categoryId: bigint, date: stri
       'La duración configurada para la categoría no es válida.',
       'INVALID_CATEGORY_DURATION',
     );
+  const price = categoryPrice.price;
+  const duration = categoryPrice.duration;
 
   const schedules = await db
     .select()
@@ -264,18 +273,11 @@ async function loadAvailability(branchId: bigint, categoryId: bigint, date: stri
     .where(
       and(
         eq(branch_schedules.branch_id, branchId),
-        eq(branch_schedules.day_of_week, dayOfWeek),
+        inArray(branch_schedules.day_of_week, [...new Set(parts.map((day) => day.dayOfWeek))]),
         eq(branch_schedules.active, true),
       ),
     )
     .orderBy(asc(branch_schedules.open_time));
-  if (!schedules.length)
-    return {
-      branch,
-      price: categoryPrice.price,
-      duration: categoryPrice.duration,
-      slots: [] as Array<{ starts_at: string; ends_at: string }>,
-    };
 
   const activeEmployees = await db
     .select({ id: employees.UniqueID })
@@ -287,30 +289,26 @@ async function loadAvailability(branchId: bigint, categoryId: bigint, date: stri
         eq(employees.can_attend, true),
       ),
     );
-  if (!activeEmployees.length)
-    return {
-      branch,
-      price: categoryPrice.price,
-      duration: categoryPrice.duration,
-      slots: [] as Array<{ starts_at: string; ends_at: string }>,
-    };
+  if (!schedules.length || !activeEmployees.length)
+    return { branch, price, duration, days: closedDays() };
 
   const employeeIds = activeEmployees.map((employee) => employee.id);
-  const ranges = schedules
-    .map((schedule) => ({
-      start: localDateTimeToUtc(date, schedule.open_time, branch.timezone),
-      end: localDateTimeToUtc(date, schedule.close_time, branch.timezone),
-    }))
-    .filter((range) => range.end > range.start);
-  if (!ranges.length)
-    return {
-      branch,
-      price: categoryPrice.price,
-      duration: categoryPrice.duration,
-      slots: [] as Array<{ starts_at: string; ends_at: string }>,
-    };
-  const dayStart = new Date(Math.min(...ranges.map((range) => range.start.getTime())));
-  const dayEnd = new Date(Math.max(...ranges.map((range) => range.end.getTime())));
+  const rangesByDate = new Map(
+    parts.map((day) => [
+      day.date,
+      schedules
+        .filter((schedule) => schedule.day_of_week === day.dayOfWeek)
+        .map((schedule) => ({
+          start: localDateTimeToUtc(day.date, schedule.open_time, branch.timezone),
+          end: localDateTimeToUtc(day.date, schedule.close_time, branch.timezone),
+        }))
+        .filter((range) => range.end > range.start),
+    ]),
+  );
+  const allRanges = [...rangesByDate.values()].flat();
+  if (!allRanges.length) return { branch, price, duration, days: closedDays() };
+  const periodStart = new Date(Math.min(...allRanges.map((range) => range.start.getTime())));
+  const periodEnd = new Date(Math.max(...allRanges.map((range) => range.end.getTime())));
 
   const blocks = await db
     .select({
@@ -322,8 +320,8 @@ async function loadAvailability(branchId: bigint, categoryId: bigint, date: stri
     .where(
       and(
         inArray(schedule_blocks.employee_id, employeeIds),
-        lt(schedule_blocks.starts_at, dayEnd),
-        gte(schedule_blocks.ends_at, dayStart),
+        lt(schedule_blocks.starts_at, periodEnd),
+        gte(schedule_blocks.ends_at, periodStart),
       ),
     );
   const bookings = await db
@@ -338,8 +336,8 @@ async function loadAvailability(branchId: bigint, categoryId: bigint, date: stri
       and(
         inArray(service_requests.employee_id, employeeIds),
         isNotNull(service_requests.scheduled_at),
-        gte(service_requests.scheduled_at, new Date(dayStart.getTime() - 24 * 60 * 60_000)),
-        lt(service_requests.scheduled_at, dayEnd),
+        gte(service_requests.scheduled_at, new Date(periodStart.getTime() - 24 * 60 * 60_000)),
+        lt(service_requests.scheduled_at, periodEnd),
         inArray(service_requests.status, ['pendiente', ...ACTIVE_BOOKING_STATUSES]),
       ),
     );
@@ -354,51 +352,68 @@ async function loadAvailability(branchId: bigint, categoryId: bigint, date: stri
     durationRows.map((row) => [row.categoryId.toString(), row.duration]),
   );
   const now = Date.now();
-  const slots = new Map<number, { starts_at: string; ends_at: string }>();
 
-  for (const range of ranges) {
-    const interval = SLOT_INTERVAL_MINUTES * 60_000;
-    for (
-      let startMs = range.start.getTime();
-      startMs + categoryPrice.duration * 60_000 <= range.end.getTime();
-      startMs += interval
-    ) {
-      if (startMs <= now) continue;
-      const endMs = startMs + categoryPrice.duration * 60_000;
-      const freeEmployee = employeeIds.some((employeeId) => {
-        const hasBlock = blocks.some(
-          (block) =>
-            block.employeeId === employeeId &&
-            block.start.getTime() < endMs &&
-            block.end.getTime() > startMs,
-        );
-        if (hasBlock) return false;
-        return !bookings.some((booking) => {
-          if (booking.employeeId !== employeeId || !booking.start) return false;
-          const bookingDuration = durationByCategory.get(booking.categoryId.toString()) ?? 60;
-          const bookingEnd =
-            booking.end ?? new Date(booking.start.getTime() + bookingDuration * 60_000);
-          return booking.start.getTime() < endMs && bookingEnd.getTime() > startMs;
-        });
-      });
-      if (freeEmployee)
-        slots.set(startMs, {
-          starts_at: new Date(startMs).toISOString(),
-          ends_at: new Date(endMs).toISOString(),
-        });
-    }
-  }
-  return {
-    branch,
-    price: categoryPrice.price,
-    duration: categoryPrice.duration,
-    slots: [...slots.values()].sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
-  };
+  const days = dates.map((date): AvailabilityDay => {
+    const ranges = rangesByDate.get(date) ?? [];
+    if (!ranges.length) return { date, open: false, slots: [] };
+    return {
+      date,
+      open: true,
+      slots: freeSlots({
+        ranges,
+        durationMinutes: duration,
+        employeeIds,
+        blocks,
+        bookings,
+        durationByCategory,
+        now,
+      }),
+    };
+  });
+  return { branch, price, duration, days };
+}
+
+async function loadAvailability(branchId: bigint, categoryId: bigint, date: string) {
+  const { branch, price, duration, days } = await loadAvailabilityDays(branchId, categoryId, [
+    date,
+  ]);
+  return { branch, price, duration, slots: days[0]?.slots ?? [] };
 }
 
 export async function getBranchAvailability(branchId: bigint, categoryId: bigint, date: string) {
   const result = await loadAvailability(branchId, categoryId, date);
   return result.slots;
+}
+
+/**
+ * Los próximos [days] días desde hoy (en la zona de la sucursal) con sus horarios libres, para la
+ * tira de días de la app (API-80). `free_slots` dice cuántos quedan; un día con 0 se ve apagado.
+ */
+export async function getBranchAvailabilityDays(
+  branchId: bigint,
+  categoryId: bigint,
+  days: number,
+) {
+  const [branch] = await db
+    .select({ timezone: branches.timezone })
+    .from(branches)
+    .where(eq(branches.UniqueID, branchId))
+    .limit(1);
+  if (!branch) throw new NotFoundError('La sucursal no existe.');
+  const today = utcToLocal(new Date(), branch.timezone).date;
+  const dates = Array.from({ length: days }, (_, index) => addDays(today, index));
+  const result = await loadAvailabilityDays(branchId, categoryId, dates);
+  return {
+    timezone: result.branch.timezone,
+    duration_minutes: result.duration,
+    days: result.days.map((day) => ({
+      date: day.date,
+      day_of_week: localDateParts(day.date).dayOfWeek,
+      open: day.open,
+      free_slots: day.slots.length,
+      slots: day.slots,
+    })),
+  };
 }
 
 async function validatePhotoKeys(keys: string[], ownerId: string) {
@@ -536,6 +551,8 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
   const scheduledAt = input.scheduled_at ? new Date(input.scheduled_at) : null;
   if (scheduledAt && scheduledAt.getTime() <= Date.now())
     throw new BadRequestError('scheduled_at debe ser una fecha futura.', 'VALIDATION_ERROR');
+  // API-71: «lo antes posible» solo si no tiene ya una inmediata en marcha; las citas sí.
+  if (!scheduledAt) await assertNoActiveImmediate(clientId);
   if (scheduledAt) {
     const [scheduledBranch] = await db
       .select({ timezone: branches.timezone, accepting: branches.accepting_request })
@@ -573,10 +590,35 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
           'BRANCH_NOT_AVAILABLE',
         );
 
+      // API-63: «lo antes posible» solo dentro del horario; fuera de él se agenda una cita.
+      if (!scheduledAt) {
+        const schedules = await tx
+          .select({
+            day_of_week: branch_schedules.day_of_week,
+            open_time: branch_schedules.open_time,
+            close_time: branch_schedules.close_time,
+            active: branch_schedules.active,
+          })
+          .from(branch_schedules)
+          .where(eq(branch_schedules.branch_id, branchId));
+        if (!checkBranchSchedule(branch, schedules).isOpen)
+          throw new ConflictError(
+            'La sucursal está cerrada en este momento. Agenda una cita en su horario.',
+            'OUTSIDE_BRANCH_SCHEDULE',
+          );
+        // API-75: con todos sus técnicos atendiendo otro servicio, solo se puede agendar.
+        if (await isBranchBusy(branchId))
+          throw new ConflictError(
+            'El negocio está atendiendo otro servicio en este momento. Agenda una cita para más tarde.',
+            'BRANCH_BUSY',
+          );
+      }
+
       const [priceRow] = await tx
         .select({
           price: branches_categories.base_price,
           duration: branches_categories.duration_minutes,
+          categoryName: categories.name,
         })
         .from(branches_categories)
         .innerJoin(categories, eq(branches_categories.category_id, categories.UniqueID))
@@ -701,7 +743,19 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
         to_status: 'pendiente',
         changed_by: clientId,
       });
-      return { id: requestId, employeeId };
+      return {
+        id: requestId,
+        employeeId,
+        appointment:
+          scheduledAt && scheduledEnd
+            ? {
+                startsAt: scheduledAt.toISOString(),
+                endsAt: scheduledEnd.toISOString(),
+                categoryName: priceRow.categoryName,
+                timezone: branch.timezone,
+              }
+            : undefined,
+      };
     });
 
     if (!scheduledAt) {
@@ -723,6 +777,8 @@ export async function createServiceRequest(actor: { id: string; role: string }, 
         employeeId: createdId.employeeId?.toString() ?? null,
         branchId: branchId.toString(),
         historyPersisted: true,
+        scheduled: Boolean(scheduledAt),
+        ...(createdId.appointment ? { appointment: createdId.appointment } : {}),
       }),
     );
     return await getServiceRequest(createdId.id, actor);

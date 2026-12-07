@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 
 import { db } from '../config/database.ts';
@@ -37,7 +37,13 @@ import { trackingService } from './tracking.service.ts';
 import { displayName, partiesToShow, type VehicleView } from './active-service.rules.ts';
 import { isBranchVerified } from './supplier-verification.rules.ts';
 import { isValidServiceRequestTransition } from '../utils/service-request-transitions.ts';
-import { dbStatusesFor, parseStatusFilter } from '../utils/service-request-status-filter.ts';
+import { formatAppointmentStart, utcToLocal } from '../utils/timezone.ts';
+import { appointmentStartAvailableAt, canStartAppointment } from './appointment-start.rules.ts';
+import {
+  dbStatusesFor,
+  parseScheduledFilter,
+  parseStatusFilter,
+} from '../utils/service-request-status-filter.ts';
 import {
   closePriceForCompletion,
   loadPriceAdjustments,
@@ -537,6 +543,12 @@ export async function serializeServiceRequestForResponse(requestId: bigint, view
     created_at: request.created_at,
     expires_at: request.expires_at,
     scheduled_at: request.scheduled_at,
+    /** Fin de la cita según la duración del servicio (API-76). */
+    scheduled_end: request.scheduled_end,
+    /** Desde cuándo el técnico puede empezar la cita (una hora antes, API-77). */
+    start_available_at: request.scheduled_at
+      ? appointmentStartAvailableAt(request.scheduled_at)
+      : null,
     accepted_at: request.accepted_at,
     arrived_at: request.arrived_at,
     completed_at: request.completed_at,
@@ -548,16 +560,25 @@ export async function serializeServiceRequestForResponse(requestId: bigint, view
 
 export async function listServiceRequests(
   actor: RequestActor,
-  query: { status?: unknown; page?: unknown; limit?: unknown },
+  query: { status?: unknown; scheduled?: unknown; page?: unknown; limit?: unknown },
 ) {
   const statusFilter = parseStatusFilter(query.status, PUBLIC_STATUSES);
   if (!statusFilter.ok) throw new BadRequestError(statusFilter.message, 'VALIDATION_ERROR');
+  const scheduledFilter = parseScheduledFilter(query.scheduled);
+  if (!scheduledFilter.ok) throw new BadRequestError(scheduledFilter.message, 'VALIDATION_ERROR');
   const { page, limit } = parsePagination(query.page, query.limit);
   const scope = await getAccessScope(actor);
   const filters: SQL[] = [scope.condition];
   if (statusFilter.statuses) {
     filters.push(
       inArray(service_requests.status, dbStatusesFor(statusFilter.statuses) as DbStatus[]),
+    );
+  }
+  if (scheduledFilter.scheduled !== undefined) {
+    filters.push(
+      scheduledFilter.scheduled
+        ? isNotNull(service_requests.scheduled_at)
+        : isNull(service_requests.scheduled_at),
     );
   }
   const where = and(...filters);
@@ -718,6 +739,23 @@ export async function advanceServiceRequestStatus(
       throw new ConflictError(
         `No se permite cambiar el estado de ${currentStatus} a ${target}.`,
         'INVALID_STATUS_TRANSITION',
+      );
+    }
+
+    // API-77: una cita no se empieza hasta una hora antes de su hora.
+    if (target === 'en_camino' && !canStartAppointment(current.scheduled_at, now)) {
+      const [branch] = current.branch_id
+        ? await tx
+            .select({ timezone: branches.timezone })
+            .from(branches)
+            .where(eq(branches.UniqueID, current.branch_id))
+            .limit(1)
+        : [];
+      const timezone = branch?.timezone ?? 'America/Mexico_City';
+      const startsAt = current.scheduled_at!;
+      throw new ConflictError(
+        `Esta cita es el ${formatAppointmentStart(startsAt, timezone)}. Podrás empezarla desde las ${utcToLocal(appointmentStartAvailableAt(startsAt), timezone).time}.`,
+        'APPOINTMENT_TOO_EARLY',
       );
     }
 

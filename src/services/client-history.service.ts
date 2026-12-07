@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '../config/database.ts';
 import {
   address_user,
@@ -169,7 +169,21 @@ export async function listClientServices(actor: Actor, rawQuery: unknown) {
     query.status
       ? inArray(service_requests.status, dbStatusesFor(query.status) as Array<RequestRow['status']>)
       : undefined,
+    query.scheduled === true ? isNotNull(service_requests.scheduled_at) : undefined,
+    query.scheduled === false ? isNull(service_requests.scheduled_at) : undefined,
   );
+  // API-79: «Mis citas» muestra primero las que vienen (la más próxima arriba) y después las que ya
+  // pasaron (la más reciente arriba). La columna guarda la hora UTC sin zona: se compara con texto.
+  const now = sql`${new Date().toISOString()}::timestamp`;
+  const order =
+    query.scheduled === true
+      ? [
+          sql`case when ${service_requests.scheduled_at} >= ${now} then 0 else 1 end`,
+          sql`case when ${service_requests.scheduled_at} >= ${now} then ${service_requests.scheduled_at} end asc`,
+          desc(service_requests.scheduled_at),
+          desc(service_requests.UniqueID),
+        ]
+      : [desc(service_requests.created_at), desc(service_requests.UniqueID)];
 
   const [[countRow], rows] = await Promise.all([
     db
@@ -183,7 +197,7 @@ export async function listClientServices(actor: Actor, rawQuery: unknown) {
       .leftJoin(branches, eq(service_requests.branch_id, branches.UniqueID))
       .leftJoin(business, eq(branches.business_id, business.UniqueID))
       .where(where)
-      .orderBy(desc(service_requests.created_at), desc(service_requests.UniqueID))
+      .orderBy(...order)
       .limit(query.limit)
       .offset((query.page - 1) * query.limit),
   ]);
@@ -428,7 +442,7 @@ export async function getClientService(actor: Actor, rawId: unknown) {
       resolved_at: iso(report.resolved_at),
     })),
     can_track: canTrack(request.status),
-    can_chat: canChat(request.status, request.employee_id !== null),
+    can_chat: canChat(request.status, request.employee_id !== null, request.completed_at),
   };
 }
 
@@ -502,7 +516,7 @@ export async function getActiveClientService(actor: Actor) {
       accepted_at: iso(request.accepted_at),
       arrived_at: iso(request.arrived_at),
       can_track: canTrack(request.status),
-      can_chat: canChat(request.status, request.employee_id !== null),
+      can_chat: canChat(request.status, request.employee_id !== null, request.completed_at),
     },
     active_count: rows.length,
   };

@@ -22,7 +22,7 @@ import {
   parseInboxQuery,
   reportAgeHours,
 } from '../utils/support-validation.ts';
-import { assignReport, changeReportStatus } from './report.service.ts';
+import { assignReport, changeReportStatus, escalateReport } from './report.service.ts';
 
 interface Actor {
   id: string;
@@ -99,6 +99,7 @@ async function inboxSummary(actor: Actor, now: Date) {
       unassignedOpen: sql<number>`count(*) filter (where ${open} and ${reports.assigned_to} is null)::int`,
       mineOpen: sql<number>`count(*) filter (where ${open} and ${reports.assigned_to} = ${actor.id}::bigint)::int`,
       urgentOpen: sql<number>`count(*) filter (where ${open} and ${reports.priority} = 'urgente')::int`,
+      escalatedOpen: sql<number>`count(*) filter (where ${open} and ${reports.responsible} = 'administrador')::int`,
       overdueOpen: sql<number>`count(*) filter (where ${open} and ${reports.created_at} < ${overdueBefore.toISOString()}::timestamp)::int`,
     })
     .from(reports);
@@ -116,6 +117,7 @@ async function inboxSummary(actor: Actor, now: Date) {
     unassigned_open: Number(row?.unassignedOpen ?? 0),
     mine_open: Number(row?.mineOpen ?? 0),
     urgent_open: Number(row?.urgentOpen ?? 0),
+    escalated_open: Number(row?.escalatedOpen ?? 0),
     overdue_open: Number(row?.overdueOpen ?? 0),
     overdue_after_hours: INBOX_OVERDUE_HOURS,
   };
@@ -137,6 +139,7 @@ export async function listInbox(actor: Actor, rawQuery: unknown) {
     query.category ? eq(reports.category, query.category) : undefined,
     query.priority ? eq(reports.priority, query.priority) : undefined,
     query.request_id !== null ? eq(reports.request_id, query.request_id) : undefined,
+    query.responsible ? eq(reports.responsible, query.responsible) : undefined,
     query.assigned === 'me'
       ? eq(reports.assigned_to, actorId)
       : query.assigned === 'unassigned'
@@ -178,7 +181,9 @@ export async function listInbox(actor: Actor, rawQuery: unknown) {
 
   const reportIds = rows.map((row) => row.UniqueID);
   const people = rows.flatMap((row) =>
-    [row.reporter_id, row.reported_id, row.assigned_to].filter((id): id is bigint => id !== null),
+    [row.reporter_id, row.reported_id, row.assigned_to, row.escalated_by].filter(
+      (id): id is bigint => id !== null,
+    ),
   );
 
   const [directory, evidenceRows, commentRows] = await Promise.all([
@@ -236,6 +241,9 @@ export async function listInbox(actor: Actor, rawQuery: unknown) {
       reporter: person(row.reporter_id),
       reported: person(row.reported_id),
       assigned_to: person(row.assigned_to),
+      responsible: row.responsible,
+      escalated_at: row.escalated_at ? row.escalated_at.toISOString() : null,
+      escalated_by: person(row.escalated_by),
       evidence_count: evidenceById.get(row.UniqueID.toString()) ?? 0,
       comments_count: commentsById.get(row.UniqueID.toString()) ?? 0,
       age_hours: reportAgeHours(row.created_at, now),
@@ -287,4 +295,13 @@ export async function resolveFromInbox(actor: Actor, rawId: unknown, rawBody: un
     await changeReportStatus(reportId, actor, { status: 'en_revision' });
   }
   return changeReportStatus(reportId, actor, body);
+}
+
+/**
+ * POST /api/support/inbox/:id/escalate (API-82) — Soporte escala el caso a Administración, con un
+ * motivo y, si quiere, el administrador que lo atenderá.
+ */
+export async function escalateFromInbox(actor: Actor, rawId: unknown, rawBody: unknown) {
+  assertSupportStaff(actor);
+  return escalateReport(parseReportId(rawId, 'id'), actor, rawBody);
 }

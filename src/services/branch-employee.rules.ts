@@ -60,6 +60,23 @@ export function checkCanCreate(actor: EmployeeActor, role: string): RuleViolatio
   };
 }
 
+/**
+ * API-64: el proveedor independiente atiende él mismo en su única sucursal, así que no da de alta
+ * empleados; eso es de las empresas.
+ */
+export function canAddEmployees(supplierType: string | null): boolean {
+  return supplierType !== 'independiente';
+}
+
+export function checkBusinessAllowsEmployees(supplierType: string | null): RuleViolation | null {
+  if (canAddEmployees(supplierType)) return null;
+  return {
+    status: 409,
+    code: 'INDEPENDENT_NO_EMPLOYEES',
+    message: 'Un proveedor independiente atiende él mismo y no puede dar de alta empleados.',
+  };
+}
+
 function openServicesViolation(services: OpenService[]): RuleViolation | null {
   if (!services.length) return null;
   return {

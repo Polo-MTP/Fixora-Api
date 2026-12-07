@@ -1,0 +1,20 @@
+▶ E2E · recorridos de usuario
+  ✔ E2E-01 Cliente: iniciar sesión → usar la API → renovar → cerrar sesión → ya no entra (160.542916ms)
+  ✔ E2E-02 Recuperación de contraseña completa: solicitar → código por correo → nueva contraseña → entrar (1163.578406ms)
+  ✔ E2E-03 Cuenta bloqueada por intentos fallidos: se bloquea, sigue bloqueada y la recuperación la libera (850.108086ms)
+  ✔ E2E-04 Proveedor en revisión: sesión limitada a su solicitud, sin acceso al resto (43.921182ms)
+  ✔ E2E-05 Cada rol ve solo lo suyo (administrador, soporte, cliente, proveedor) (90.186853ms)
+  ✔ E2E-06 Si el administrador bloquea la cuenta durante una sesión, la persona queda fuera de inmediato (21.318698ms)
+  ✔ E2E-07 Varios dispositivos: cada uno tiene su sesión; cerrar una no cierra las demás (21.831194ms)
+  ✔ E2E-08 Al restablecer la contraseña se cierran las sesiones de TODOS los dispositivos (388.788492ms)
+  ✔ E2E-09 Registro: los datos inválidos se corrigen campo por campo y el correo repetido se detecta (16.011706ms)
+  ✔ E2E-10 El administrador solo da de alta personal si es el administrador principal (controlador) (9.673447ms)
+✔ E2E · recorridos de usuario (2819.151423ms)
+ℹ tests 10
+ℹ suites 1
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5105.152304

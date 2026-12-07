@@ -23,7 +23,19 @@ const service = (status: string, created: string) => ({
 describe('historial de servicios del cliente (API-48)', () => {
   describe('parseHistoryQuery', () => {
     it('usa página 1 y 20 por página, sin filtro de estado', () => {
-      assert.deepEqual(parseHistoryQuery({}), { page: 1, limit: 20, status: null });
+      assert.deepEqual(parseHistoryQuery({}), {
+        page: 1,
+        limit: 20,
+        status: null,
+        scheduled: null,
+      });
+    });
+
+    it('filtra solo citas o solo inmediatas (API-79)', () => {
+      assert.equal(parseHistoryQuery({ scheduled: 'true' }).scheduled, true);
+      assert.equal(parseHistoryQuery({ scheduled: 'false' }).scheduled, false);
+      assert.equal(parseHistoryQuery({ scheduled: '' }).scheduled, null);
+      assert.throws(() => parseHistoryQuery({ scheduled: 'si' }), BadRequestError);
     });
 
     it('acepta uno o varios estados, sin repetir', () => {
@@ -143,6 +155,16 @@ describe('historial de servicios del cliente (API-48)', () => {
       assert.equal(canChat('aceptada', false), false);
       assert.equal(canChat('completada', true), false);
       assert.equal(canChat('cancelada', true), false);
+    });
+
+    it('API-72: el chat sigue abierto 48 horas después de terminar', () => {
+      const completed = new Date('2026-12-01T12:00:00Z');
+      const hours = (h: number) => new Date(completed.getTime() + h * 60 * 60 * 1000);
+      assert.equal(canChat('completada', true, completed, hours(1)), true);
+      assert.equal(canChat('completada', true, completed, hours(47.9)), true);
+      assert.equal(canChat('completada', true, completed, hours(48)), false);
+      assert.equal(canChat('completada', false, completed, hours(1)), false);
+      assert.equal(canChat('cancelada', true, completed, hours(1)), false);
     });
   });
 

@@ -19,9 +19,11 @@ import {
 import { eventBus } from '../events/event-bus.ts';
 import {
   ReportCommentAddedEvent,
+  ReportEscalatedEvent,
   ReportStatusChangedEvent,
 } from '../events/events/domain-events.ts';
 import { chatPreview } from '../utils/chat-validation.ts';
+import { parseEscalateInput } from '../utils/support-validation.ts';
 import {
   REPORT_MAX_EVIDENCE_TOTAL,
   formatFolio,
@@ -277,6 +279,9 @@ async function serializeReportDetail(report: ReportRow, actor: ChatActor) {
           reporter_id: report.reporter_id.toString(),
           reported_id: report.reported_id?.toString() ?? null,
           assigned_to: report.assigned_to?.toString() ?? null,
+          responsible: report.responsible,
+          escalated_at: report.escalated_at ? report.escalated_at.toISOString() : null,
+          escalated_by: report.escalated_by?.toString() ?? null,
         }
       : {}),
   };
@@ -776,6 +781,115 @@ export async function assignReport(reportId: bigint, actor: ChatActor, rawBody: 
     });
     return row!;
   });
+
+  return serializeReportDetail(updated, actor);
+}
+
+const PRIORITY_LABEL: Record<string, string> = {
+  baja: 'baja',
+  media: 'media',
+  alta: 'alta',
+  urgente: 'urgente',
+};
+
+/**
+ * POST /api/support/inbox/:id/escalate (API-82) — Soporte pasa el reporte a Administración.
+ * Cambia el área responsable, lo asigna al administrador indicado (o lo deja sin asignar para
+ * que lo tome cualquiera), guarda el motivo como nota interna y avisa a los administradores.
+ * El estado del reporte no cambia.
+ */
+export async function escalateReport(reportId: bigint, actor: ChatActor, rawBody: unknown) {
+  assertStaff(actor);
+  const input = parseEscalateInput(rawBody);
+  const report = await findReport(reportId);
+  if (!report) throw new NotFoundError('El reporte no existe.');
+  if (isReportClosed(report.status)) {
+    throw new ConflictError('El reporte ya está cerrado.', 'REPORT_CLOSED');
+  }
+  if (report.responsible === 'administrador') {
+    throw new ConflictError(
+      'El reporte ya está escalado a Administración.',
+      'REPORT_ALREADY_ESCALATED',
+    );
+  }
+
+  if (input.assign_to !== null) {
+    const [target] = await db
+      .select({ role: roles.name, state: users.state })
+      .from(users)
+      .innerJoin(roles, eq(users.role_id, roles.UniqueID))
+      .where(eq(users.UniqueID, input.assign_to))
+      .limit(1);
+    if (
+      !target ||
+      target.role.trim().toLowerCase() !== 'administrador' ||
+      target.state !== 'activo'
+    ) {
+      throw new BadRequestError('assign_to debe ser un Administrador activo.', 'INVALID_ASSIGNEE');
+    }
+  }
+
+  const actorId = BigInt(actor.id);
+  const names = input.assign_to !== null ? await loadUserNames([input.assign_to]) : new Map();
+  const assigneeName = input.assign_to !== null ? names.get(input.assign_to.toString()) : null;
+  const priorityChanged = input.priority !== null && input.priority !== report.priority;
+  const now = new Date();
+
+  const updated = await db.transaction(async (tx) => {
+    // La condición sobre responsible evita que dos personas lo escalen a la vez.
+    const [row] = await tx
+      .update(reports)
+      .set({
+        responsible: 'administrador',
+        escalated_at: now,
+        escalated_by: actorId,
+        assigned_to: input.assign_to,
+        ...(priorityChanged ? { priority: input.priority! } : {}),
+        updated_at: now,
+      })
+      .where(and(eq(reports.UniqueID, reportId), eq(reports.responsible, 'soporte')))
+      .returning();
+    if (!row) {
+      throw new ConflictError(
+        'El reporte ya está escalado a Administración.',
+        'REPORT_ALREADY_ESCALATED',
+      );
+    }
+
+    const details = [
+      input.assign_to !== null
+        ? `Asignado a ${assigneeName || 'un administrador'}.`
+        : 'Sin asignar: lo puede tomar cualquier administrador.',
+      priorityChanged
+        ? `Prioridad: ${PRIORITY_LABEL[report.priority]} a ${PRIORITY_LABEL[input.priority!]}.`
+        : null,
+    ].filter(Boolean);
+
+    await tx.insert(reports_events).values({
+      report_id: reportId,
+      author_id: actorId,
+      type: 'escalamiento',
+      body: `Reporte escalado a Administración. Motivo: ${input.reason} ${details.join(' ')}`,
+      is_internal: true,
+      created_at: now,
+    });
+    return row;
+  });
+
+  try {
+    await eventBus.notify(
+      new ReportEscalatedEvent({
+        reportId: updated.UniqueID.toString(),
+        folio: updated.folio,
+        escalatedBy: actor.id,
+        assignedTo: updated.assigned_to?.toString() ?? null,
+        priority: updated.priority,
+        reason: input.reason,
+      }),
+    );
+  } catch (error) {
+    console.error('[ReportService] No fue posible avisar del escalamiento:', error);
+  }
 
   return serializeReportDetail(updated, actor);
 }

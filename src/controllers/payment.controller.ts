@@ -102,10 +102,13 @@ export async function listMyPaymentsController(req: Request, res: Response, next
 
 export async function listMyDebtsController(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await listMyDebts(actorFromRequest(req));
-    return res
-      .status(200)
-      .json({ success: true, message: 'Operación realizada correctamente.', data });
+    const { pagination, ...data } = await listMyDebts(actorFromRequest(req), req.query);
+    return res.status(200).json({
+      success: true,
+      message: 'Operación realizada correctamente.',
+      data,
+      ...(pagination ? { pagination } : {}),
+    });
   } catch (error) {
     return next(error);
   }

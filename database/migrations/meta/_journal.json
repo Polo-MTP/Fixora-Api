@@ -162,6 +162,27 @@
       "when": 1795421300000,
       "tag": "0022_api57_encrypt_fiscal_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795421400000,
+      "tag": "0023_api67_block_note",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796000000000,
+      "tag": "0024_api78_appointment_reminder",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796100000000,
+      "tag": "0025_api82_report_escalation",
+      "breakpoints": true
     }
   ]
 }

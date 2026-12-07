@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="E2E · recorridos de usuario" time="2.819151" disabled="0" errors="0" tests="10" failures="0" skipped="0" hostname="vm">
+		<testcase name="E2E-01 Cliente: iniciar sesión → usar la API → renovar → cerrar sesión → ya no entra" time="0.160543" classname="test"/>
+		<testcase name="E2E-02 Recuperación de contraseña completa: solicitar → código por correo → nueva contraseña → entrar" time="1.163578" classname="test"/>
+		<testcase name="E2E-03 Cuenta bloqueada por intentos fallidos: se bloquea, sigue bloqueada y la recuperación la libera" time="0.850108" classname="test"/>
+		<testcase name="E2E-04 Proveedor en revisión: sesión limitada a su solicitud, sin acceso al resto" time="0.043921" classname="test"/>
+		<testcase name="E2E-05 Cada rol ve solo lo suyo (administrador, soporte, cliente, proveedor)" time="0.090187" classname="test"/>
+		<testcase name="E2E-06 Si el administrador bloquea la cuenta durante una sesión, la persona queda fuera de inmediato" time="0.021319" classname="test"/>
+		<testcase name="E2E-07 Varios dispositivos: cada uno tiene su sesión; cerrar una no cierra las demás" time="0.021831" classname="test"/>
+		<testcase name="E2E-08 Al restablecer la contraseña se cierran las sesiones de TODOS los dispositivos" time="0.388788" classname="test"/>
+		<testcase name="E2E-09 Registro: los datos inválidos se corrigen campo por campo y el correo repetido se detecta" time="0.016012" classname="test"/>
+		<testcase name="E2E-10 El administrador solo da de alta personal si es el administrador principal (controlador)" time="0.009673" classname="test"/>
+	</testsuite>
+	<!-- tests 10 -->
+	<!-- suites 1 -->
+	<!-- pass 10 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 5105.152304 -->
+</testsuites>

@@ -10,6 +10,7 @@ export const DOMAIN_EVENTS = {
   PAYMENT_REGISTERED: 'payment.registered',
   PAYMENT_RESPONDED: 'payment.responded',
   DEBT_REMINDER: 'payment.debt_reminder',
+  APPOINTMENT_REMINDER: 'service_request.appointment_reminder',
   REPORT_STATUS_CHANGED: 'report.status_changed',
   SUPPLIER_VERIFICATION_CHANGED: 'supplier.verification_changed',
   SUPPLIER_APPLICATION_RESOLVED: 'supplier.application_resolved',
@@ -20,6 +21,7 @@ export const DOMAIN_EVENTS = {
   REPORT_COMMENT_ADDED: 'report.comment_added',
   SANCTION_APPLIED: 'sanction.applied',
   SANCTION_LIFTED: 'sanction.lifted',
+  REPORT_ESCALATED: 'report.escalated',
 } as const;
 
 export abstract class BaseDomainEvent<T> implements DomainEvent<T> {
@@ -61,6 +63,17 @@ export interface ServiceRequestStatusChangedPayload {
   reason?: string | null;
   /** La transacción de dominio ya insertó service_request_events. */
   historyPersisted?: boolean;
+  /** API-62: expiró después de que el proveedor la rechazó; el cliente ya tiene ese aviso. */
+  rejectedByProvider?: boolean;
+  /** API-75: la solicitud nueva es una cita (trae scheduled_at). */
+  scheduled?: boolean;
+  /** API-76: datos de la cita nueva para el aviso al técnico. */
+  appointment?: {
+    startsAt: string;
+    endsAt: string;
+    categoryName: string;
+    timezone: string;
+  };
 }
 
 export class ServiceRequestStatusChangedEvent extends BaseDomainEvent<ServiceRequestStatusChangedPayload> {
@@ -445,5 +458,40 @@ export interface SanctionLiftedPayload {
 export class SanctionLiftedEvent extends BaseDomainEvent<SanctionLiftedPayload> {
   constructor(payload: SanctionLiftedPayload, eventId?: string, occurredOn?: Date) {
     super(DOMAIN_EVENTS.SANCTION_LIFTED, payload.sanctionId, payload, eventId, occurredOn);
+  }
+}
+
+/** API-78: una cita empieza dentro de la próxima hora; se le recuerda al cliente y al técnico. */
+export interface AppointmentReminderPayload {
+  requestId: string;
+  clientId: string;
+  /** Usuario del técnico asignado; null si la cita todavía no tiene uno. */
+  technicianUserId: string | null;
+  startsAt: string;
+  timezone: string;
+  categoryName: string;
+  businessName: string;
+}
+
+export class AppointmentReminderEvent extends BaseDomainEvent<AppointmentReminderPayload> {
+  constructor(payload: AppointmentReminderPayload, eventId?: string, occurredOn?: Date) {
+    super(DOMAIN_EVENTS.APPOINTMENT_REMINDER, payload.requestId, payload, eventId, occurredOn);
+  }
+}
+
+/** API-82: Soporte escaló un reporte a Administración; se avisa a los administradores. */
+export interface ReportEscalatedPayload {
+  reportId: string;
+  folio: string;
+  escalatedBy: string;
+  /** Administrador al que se le asignó; null avisa a todos los administradores activos. */
+  assignedTo: string | null;
+  priority: string;
+  reason: string;
+}
+
+export class ReportEscalatedEvent extends BaseDomainEvent<ReportEscalatedPayload> {
+  constructor(payload: ReportEscalatedPayload, eventId?: string, occurredOn?: Date) {
+    super(DOMAIN_EVENTS.REPORT_ESCALATED, payload.reportId, payload, eventId, occurredOn);
   }
 }

@@ -3,7 +3,9 @@ import { AppError } from '../errors/app-error.ts';
 import {
   createServiceRequest,
   getBranchAvailability,
+  getBranchAvailabilityDays,
 } from '../services/service-request-creation.service.ts';
+import { parseAvailabilityDays } from '../services/appointment-slots.rules.ts';
 import { createEmergencyServiceRequest } from '../services/service-request-emergency.service.ts';
 
 function parseId(value: unknown, field: string): bigint {
@@ -45,6 +47,29 @@ export async function createEmergencyServiceRequestController(
     return res.status(201).json({
       success: true,
       message: 'Emergencia enviada a los técnicos cercanos.',
+      data,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/** GET /api/branches/:id/availability/days: los próximos días con sus horarios libres (API-80). */
+export async function getBranchAvailabilityDaysController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const branchId = parseId(req.params.id, 'id');
+    const categoryId = parseId(req.query.category_id, 'category_id');
+    const days = parseAvailabilityDays(req.query.days);
+    if (days === null)
+      throw new AppError('days debe ser un número entero de 1 a 31.', 400, 'VALIDATION_ERROR');
+    const data = await getBranchAvailabilityDays(branchId, categoryId, days);
+    return res.status(200).json({
+      success: true,
+      message: 'Operación realizada correctamente.',
       data,
     });
   } catch (error) {

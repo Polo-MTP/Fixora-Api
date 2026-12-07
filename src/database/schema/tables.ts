@@ -44,6 +44,7 @@ import {
   reportStatusEnum,
   reportResolutionTypeEnum,
   reportEventTypeEnum,
+  reportResponsibleEnum,
 } from './enums.ts';
 
 // ============================================================================
@@ -391,6 +392,8 @@ export const schedule_blocks = pgTable('schedule_blocks', {
   starts_at: timestamp('starts_at').notNull(),
   ends_at: timestamp('ends_at').notNull(),
   reason: scheduleBlockReasonEnum('reason').notNull(),
+  // API-67: lo que escribe el técnico; si no hay, la app muestra el motivo de la lista.
+  note: varchar('note', { length: 80 }),
   created_at: timestamp('created_at').notNull().defaultNow(),
 });
 
@@ -426,6 +429,8 @@ export const service_requests = pgTable(
     created_at: timestamp('created_at').notNull().defaultNow(),
     scheduled_at: timestamp('scheduled_at'),
     scheduled_end: timestamp('scheduled_end'),
+    // API-78: cuándo se mandó el recordatorio de la cita; null mientras no se manda.
+    reminder_sent_at: timestamp('reminder_sent_at'),
     completed_at: timestamp('completed_at'),
     total_amount: numeric('total_amount', { precision: 12, scale: 2 }),
     client_uuid: varchar('client_uuid', { length: 100 }),
@@ -712,6 +717,10 @@ export const reports = pgTable(
     status: reportStatusEnum('status').notNull().default('pendiente'),
     description: text('description').notNull(),
     assigned_to: bigint('assigned_to', { mode: 'bigint' }).references(() => users.UniqueID),
+    // Área responsable; Soporte lo puede escalar a Administración (API-82).
+    responsible: reportResponsibleEnum('responsible').notNull().default('soporte'),
+    escalated_at: timestamp('escalated_at'),
+    escalated_by: bigint('escalated_by', { mode: 'bigint' }).references(() => users.UniqueID),
     resolution_type: reportResolutionTypeEnum('resolution_type'),
     resolution_note: text('resolution_note'),
     created_at: timestamp('created_at').notNull().defaultNow(),
@@ -726,6 +735,10 @@ export const reports = pgTable(
     statusCreatedIdx: index('reports_status_created_idx').on(table.status, table.created_at),
     reporterIdx: index('reports_reporter_idx').on(table.reporter_id, table.created_at),
     requestIdx: index('reports_request_idx').on(table.request_id),
+    responsibleStatusIdx: index('reports_responsible_status_idx').on(
+      table.responsible,
+      table.status,
+    ),
   }),
 );
 

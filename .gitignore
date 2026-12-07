@@ -56,3 +56,4 @@ storage/*
 .cursor/
 .devin/
 src/generated/
+.aider*
