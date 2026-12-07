@@ -1,6 +1,6 @@
 # Fixora API
 
-API REST de Fixora, construida con Node.js, Express, TypeScript y PostgreSQL. También ofrece comunicación en tiempo real por WebSocket. Este README explica cómo instalarla, configurarla, entender su estructura y usar su autenticación.
+API REST de Fixora, construida con Node.js, Express, TypeScript y PostgreSQL. También ofrece comunicación en tiempo real por WebSocket. Este README explica cómo instalarla, configurarla, desplegarla en producción, entender su estructura y usar su autenticación.
 
 ## Requisitos
 
@@ -253,6 +253,147 @@ La mayoría de las rutas de negocio está agrupada por recurso bajo `/api`, por 
 El detalle vigente de rutas, parámetros, cuerpos y respuestas está en [`docs/openapi.yaml`](docs/openapi.yaml). Swagger se sirve en `/api/docs` en desarrollo y se habilita en producción solo con `API_DOCS=true`.
 
 También están disponibles `GET /` (información básica del servicio) y `GET /health` (estado HTTP). Las rutas `/api/dev/*` existen solo fuera de producción.
+
+## Despliegue en producción
+
+La API está publicada en `https://apifixora.sandialab.online`, junto con el portal web en `https://fixora.sandialab.online`. Las dos corren en un servidor propio con Docker Compose, detrás de nginx y de Cloudflare.
+
+### Cómo llega una petición
+
+```text
+Usuario ──HTTPS──► Cloudflare (proxy: oculta la IP del servidor, certificado público)
+                       │  HTTPS con certificado de origen + certificado de cliente (mTLS)
+                       ▼
+             router (solo 443) ──► firewall (solo IPs de Cloudflare) ──► nginx del servidor
+                                   ├─ fixora.sandialab.online    ─► web (127.0.0.1)
+                                   │     └─ /api/                 ─► api
+                                   └─ apifixora.sandialab.online ─► api (127.0.0.1, incluye /ws)
+                                                                      ├─ postgres (red interna)
+                                                                      ├─ redis    (red interna)
+                                                                      └─ osrm     (rutas)
+```
+
+Solo Cloudflare puede hablar con el servidor, con tres candados:
+
+- El firewall solo abre el 443 a las IPs de Cloudflare.
+- nginx vuelve a revisar la IP de origen.
+- Cloudflare presenta un certificado de cliente propio (Authenticated Origin Pulls); sin él, nginx corta la conexión.
+
+Entre Cloudflare y el servidor se usa un certificado de origen de Cloudflare con el modo **Full (strict)**.
+
+### Servicios de Docker Compose
+
+| Servicio   | Imagen                                    | Qué hace                                                                                                      |
+| ---------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `api`      | `fixora-api` (construida desde este repo) | La API. Solo escucha en `127.0.0.1`; la alcanza nginx, no internet.                                           |
+| `web`      | `fixora-web` (desde Fixora-Frontend)      | El portal Angular, servido por nginx sin root.                                                                |
+| `postgres` | `postgres:18-alpine`                      | Base de datos, en una red interna sin salida a internet y con contraseña.                                     |
+| `redis`    | `redis:8-alpine`                          | Tiempo real, límites y códigos, con contraseña y `appendonly`.                                                |
+| `osrm`     | `osrm-backend`                            | Rutas y tiempo de llegada con un recorte del mapa de Coahuila y Durango (`ROUTING_API_URL=http://osrm:5000`). |
+| `tools`    | `fixora-api-tools` (perfil `tools`)       | Imagen con las dependencias de desarrollo, solo para `db:migrate` y `db:seed`. No queda corriendo.            |
+
+La imagen de la API:
+
+- Usa Node 26 Alpine y corre `src/app.ts` directo, sin compilar.
+- Instala solo las dependencias de producción, con pnpm descargado de su release oficial y comprobado con su SHA-256.
+- Corre sin root (`USER node`), con el sistema de archivos de solo lectura salvo `storage/`.
+- No trae npm.
+- Tiene un `HEALTHCHECK` contra `/health`.
+
+Los registros de cada contenedor se limitan a 3 archivos de 10 MB.
+
+### Variables de producción
+
+Van en un `api.env` en el servidor, con permisos `600`. Nunca se suben al repositorio. Además de las de [Variables de entorno](#variables-de-entorno):
+
+- `NODE_ENV=production`.
+- `DATABASE_URL` y `REDIS_URL`: apuntan a los servicios `postgres` y `redis`, con sus contraseñas.
+- `CORS_ORIGIN`: los orígenes exactos del portal. En producción la API no arranca con `*`.
+- `TRUST_PROXY=1`: así `req.ip` es la IP real del usuario y los límites de peticiones funcionan.
+- `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `EMAIL_VERIFICATION_SECRET`, `PASSWORD_RECOVERY_SECRET` y `STORAGE_SIGNED_URL_SECRET`: cada uno distinto, generados con `openssl rand -base64 48`.
+- `DATA_ENCRYPTION_KEY`: cifra el RFC y los documentos. Se respalda aparte; si se pierde, los datos cifrados no se recuperan.
+- `RESEND_*` (correo), `FIREBASE_*` (notificaciones push), `ROUTING_API_URL` (OSRM) y `ADMIN_PRINCIPAL_*` (solo para el primer `db:seed`; después se borra la contraseña).
+
+### Primer despliegue
+
+Desde la carpeta del proyecto en el servidor:
+
+```bash
+docker compose --profile tools build --pull
+```
+
+```bash
+docker compose up -d postgres redis
+```
+
+```bash
+docker compose run --rm tools pnpm db:migrate
+```
+
+```bash
+docker compose run --rm tools pnpm db:seed
+```
+
+```bash
+docker compose up -d api web osrm
+```
+
+`db:migrate` debe terminar con `migrations applied successfully!`; si falla, copia el error completo antes de reintentar.
+
+### Actualizar a una versión nueva
+
+Cuando una versión entra a `main`, los pasos son, en orden:
+
+1. Respaldar la base y los archivos subidos. Las migraciones no se pueden deshacer.
+2. Anotar el commit actual (`git log --oneline -1`), por si hay que regresar.
+3. Actualizar el código con `git pull --ff-only origin main`. En el servidor nunca se edita código; todo entra por GitHub.
+4. Reconstruir y migrar:
+
+```bash
+docker compose --profile tools build --pull
+```
+
+```bash
+docker compose run --rm tools pnpm db:migrate
+```
+
+```bash
+docker compose up -d api web
+```
+
+```bash
+docker image prune -f
+```
+
+Si la versión trae datos que hay que cifrar (por ejemplo documentos guardados antes de `DATA_ENCRYPTION_KEY`), después de migrar se corre `docker compose run --rm tools pnpm storage:encrypt`.
+
+### Si la versión nueva falla
+
+1. Regresar el código al commit anotado: `git checkout <commit>`.
+2. Reconstruir y levantar: `docker compose --profile tools build` y `docker compose up -d api web`.
+3. Si la versión nueva traía una migración, restaurar también el respaldo sacado antes de actualizar, porque el código viejo puede no entender la base nueva.
+4. Cuando el arreglo llegue a `main`, regresar a la rama (`git switch main`) y actualizar otra vez.
+
+### Verificar
+
+```bash
+curl -s https://apifixora.sandialab.online/health
+```
+
+Debe responder `{"status":"ok","service":"Fixora-Api"}`. Además:
+
+- `dig +short apifixora.sandialab.online` devuelve IPs de Cloudflare, no la del servidor.
+- Entrar directo a la IP del servidor no responde.
+- `/api/docs` responde 404 en producción.
+- Para el WebSocket, una petición `Upgrade: websocket` a `/ws` responde `101 Switching Protocols`.
+
+### Problemas comunes
+
+| Síntoma                      | Causa probable                        | Qué revisar                                                                                                                                                |
+| ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare muestra 521 o 522 | Cloudflare no llega al servidor       | Que la IP pública en los registros DNS sea la actual (el DDNS), el reenvío del 443 en el router, el firewall, que nginx esté activo y `docker compose ps`. |
+| La API no arranca            | Falta una variable de producción      | `docker compose logs api`: en producción la API se niega a arrancar sin `CORS_ORIGIN`, o si `PASSWORD_RECOVERY_SECRET`, `STORAGE_SIGNED_URL_SECRET` o `DATA_ENCRYPTION_KEY` faltan o miden menos de 32 caracteres.                                          |
+| `db:migrate` falla           | La base no está lista o cambió a mano | `docker compose ps` (postgres en `healthy`) y el error completo.                                                                                           |
 
 ## Errores y seguridad
 
